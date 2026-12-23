@@ -16,13 +16,16 @@ extension Google.ProtocolBuffers.Schema {
 
         public let defaultValue: Google.ProtocolBuffers.Message.Value?
 
+        public let jsonName: String
+
         public init(
             _ name: String,
             _ number: Google.ProtocolBuffers.FieldNumber,
             _ kind: Kind,
             _ cardinality: Cardinality = .singular(.explicit),
             oneof: String? = nil,
-            default defaultValue: Google.ProtocolBuffers.Message.Value? = nil
+            default defaultValue: Google.ProtocolBuffers.Message.Value? = nil,
+            jsonName: String? = nil
         ) {
             self.name = name
             self.number = number
@@ -30,11 +33,28 @@ extension Google.ProtocolBuffers.Schema {
             self.cardinality = cardinality
             self.oneof = oneof
             self.defaultValue = defaultValue
+            self.jsonName = jsonName ?? Self.camel(name)
         }
     }
 }
 
 extension Google.ProtocolBuffers.Schema.Field {
+
+    package static func camel(_ name: String) -> String {
+        var result: [UInt8] = []
+        result.reserveCapacity(name.utf8.count)
+        var capitalizes = false
+        for unit in name.utf8 {
+            if unit == UInt8(ascii: "_") {
+                capitalizes = true
+            } else {
+                let isLower = UInt8(ascii: "a")...UInt8(ascii: "z") ~= unit
+                result.append(capitalizes && isLower ? unit - 0x20 : unit)
+                capitalizes = false
+            }
+        }
+        return String(decoding: result, as: UTF8.self)
+    }
 
     var initial: Google.ProtocolBuffers.Message.Content? {
         switch cardinality {

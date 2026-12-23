@@ -81,7 +81,7 @@ extension Google.ProtocolBuffers.Schema.Descriptors {
         try Self.override(&features, descriptor.message(8)?.message(21))
         let isRepeated = descriptor.choice(4) == Label.repeated
         if isRepeated, let entry = entries[Self.path(descriptor.string(6) ?? "")] {
-            return try map(entry, name, number)
+            return try map(entry, name, number, descriptor.string(10))
         }
         let kind = try kind(descriptor, features, name)
         let cardinality: Google.ProtocolBuffers.Schema.Field.Cardinality
@@ -102,7 +102,8 @@ extension Google.ProtocolBuffers.Schema.Descriptors {
             default: try descriptor.string(7).map { text throws(Google.ProtocolBuffers.Schema.Error) in
                 guard let value = kind.value(text) else { throw .defaultValue(field: name) }
                 return value
-            }
+            },
+            jsonName: prefix == nil ? descriptor.string(10) : nil
         )
     }
 }
@@ -183,7 +184,8 @@ extension Google.ProtocolBuffers.Schema.Descriptors {
     private func map(
         _ entry: Scope,
         _ name: String,
-        _ number: Google.ProtocolBuffers.FieldNumber
+        _ number: Google.ProtocolBuffers.FieldNumber,
+        _ jsonName: String?
     ) throws(Google.ProtocolBuffers.Schema.Error) -> Google.ProtocolBuffers.Schema.Field {
         var kinds: [Google.ProtocolBuffers.FieldNumber: Google.ProtocolBuffers.Schema.Field.Kind] = [:]
         for descriptor in entry.descriptor.messages(2) {
@@ -196,7 +198,7 @@ extension Google.ProtocolBuffers.Schema.Descriptors {
         }
         guard let key = kinds[1] else { throw .mapKey(field: name) }
         guard let value = kinds[2] else { throw .mapValue(field: name) }
-        return Google.ProtocolBuffers.Schema.Field(name, number, value, .map(key: key))
+        return Google.ProtocolBuffers.Schema.Field(name, number, value, .map(key: key), jsonName: jsonName)
     }
 
     private func presence(
