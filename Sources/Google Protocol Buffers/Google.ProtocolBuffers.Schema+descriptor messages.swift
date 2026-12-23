@@ -146,7 +146,8 @@ extension Google.ProtocolBuffers.Schema {
             Field("name", 1, .string(.none)),
             Field("method", 2, .message("google.protobuf.MethodDescriptorProto"), .repeated(.expanded)),
             Field("options", 3, .message("google.protobuf.ServiceOptions")),
-        ]
+        ],
+        reservedNames: ["stream"]
     )
 
     static let methodDescriptorProto = Message(
@@ -186,7 +187,8 @@ extension Google.ProtocolBuffers.Schema {
             Field("features", 50, .message("google.protobuf.FeatureSet")),
             Field("uninterpreted_option", 999, .message("google.protobuf.UninterpretedOption"), .repeated(.expanded)),
         ],
-        extensionRanges: [990...998, 1_000...Google.ProtocolBuffers.FieldNumber.maximum]
+        extensionRanges: [990...998, 1_000...Google.ProtocolBuffers.FieldNumber.maximum],
+        reservedNames: ["php_generic_services"]
     )
 
     static let messageOptions = Message(
@@ -359,7 +361,8 @@ extension Google.ProtocolBuffers.Schema {
             Field("edition", 3, .enum(edition)),
             Field("overridable_features", 4, .message("google.protobuf.FeatureSet")),
             Field("fixed_features", 5, .message("google.protobuf.FeatureSet")),
-        ]
+        ],
+        reservedNames: ["features"]
     )
 
     static let sourceCodeInfo = Message(

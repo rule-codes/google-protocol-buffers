@@ -1,6 +1,6 @@
 # google-protocol-buffers
 
-The wire format of Protocol Buffers, messages by their schema, and their JSON mapping (ProtoJSON).
+The wire format of Protocol Buffers, messages by their schema, their text format and their JSON mapping (ProtoJSON).
 
 A bare integer in JSON is read exactly, also above 2^53, where the ProtoJSON document says a reader should round it to a double.
 
@@ -17,6 +17,16 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 
 - `Google Protocol Buffers` (library)
 - `Google Protocol Buffers JSON` (library)
+- `Google Protocol Buffers Text Format` (library)
+
+## Text format
+
+`Google.ProtocolBuffers.Message(text:as:in:)` reads the [Text Format Language](https://protobuf.dev/reference/protobuf/textformat-spec/), and `text(in:layout:)` writes it, on several lines or on one.
+
+- Unknown fields are written by number. Reading refuses them unless the caller passes `unknown: .allow`, which discards those the schema does not have.
+- An `Any` is written in its expanded form when the schema given to `text(in:)` holds its type.
+- A `\u` or `\U` escape that names a surrogate is refused.
+- An error states its line and its column, the column counted in bytes.
 
 ## Platforms
 

@@ -71,7 +71,7 @@ extension Google.ProtocolBuffers.Schema.Field.Kind {
         }
     }
 
-    var zero: Google.ProtocolBuffers.Message.Value? {
+    package var zero: Google.ProtocolBuffers.Message.Value? {
         switch self {
         case .double: .double(0)
         case .float: .float(0)

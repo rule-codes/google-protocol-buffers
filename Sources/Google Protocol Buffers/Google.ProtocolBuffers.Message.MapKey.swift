@@ -20,7 +20,7 @@ extension Google.ProtocolBuffers.Message {
 
 extension Google.ProtocolBuffers.Message.MapKey {
 
-    init?(_ value: Google.ProtocolBuffers.Message.Value) {
+    package init?(_ value: Google.ProtocolBuffers.Message.Value) {
         switch value {
         case .int32(let value): self = .int32(value)
         case .int64(let value): self = .int64(value)

@@ -14,6 +14,7 @@ let package = Package(
     products: [
         .library(name: "Google Protocol Buffers", targets: ["Google Protocol Buffers"]),
         .library(name: "Google Protocol Buffers JSON", targets: ["Google Protocol Buffers JSON"]),
+        .library(name: "Google Protocol Buffers Text Format", targets: ["Google Protocol Buffers Text Format"]),
     ],
     dependencies: [
         .package(
@@ -28,6 +29,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/ietf-rfc-3339", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-4648", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-8259", branch: "main"),
+        .package(url: "https://github.com/rule-codes/text", branch: "main", traits: ["Byte"]),
         .package(url: "https://github.com/rule-codes/time", branch: "main"),
     ],
     targets: [
@@ -52,10 +54,20 @@ let package = Package(
                 .product(name: "Time", package: "time"),
             ]
         ),
+        .target(
+            name: "Google Protocol Buffers Text Format",
+            dependencies: [
+                .target(name: "Google Protocol Buffers"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "Text", package: "text"),
+            ]
+        ),
         .testTarget(
             name: "Google Protocol Buffers Tests",
             dependencies: [
-                .target(name: "Google Protocol Buffers")
+                .target(name: "Google Protocol Buffers"),
+                .target(name: "Google Protocol Buffers Text Format"),
+                .product(name: "Text", package: "text"),
             ]
         ),
         .testTarget(

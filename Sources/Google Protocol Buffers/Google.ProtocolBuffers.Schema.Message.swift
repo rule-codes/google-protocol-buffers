@@ -10,6 +10,8 @@ extension Google.ProtocolBuffers.Schema {
 
         public let extensionRanges: [ClosedRange<Google.ProtocolBuffers.FieldNumber>]
 
+        public let reservedNames: Set<String>
+
         public internal(set) var extensions: [Field]
 
         let table: [Google.ProtocolBuffers.FieldNumber: Field]
@@ -22,12 +24,14 @@ extension Google.ProtocolBuffers.Schema {
             name: String,
             fields: [Field],
             extensionRanges: [ClosedRange<Google.ProtocolBuffers.FieldNumber>],
-            extensions: [Field]
+            extensions: [Field],
+            reservedNames: Set<String>
         ) {
             self.name = name
             self.fields = fields
             self.extensionRanges = extensionRanges
             self.extensions = extensions
+            self.reservedNames = reservedNames
             self.table = Dictionary((fields + extensions).map { ($0.number, $0) }) { first, _ in first }
             self.names = Dictionary(fields.map { ($0.name, $0.number) }) { first, _ in first }
             self.required = fields.filter { $0.cardinality == .singular(.legacyRequired) }
@@ -40,9 +44,10 @@ extension Google.ProtocolBuffers.Schema.Message {
     public init(
         name: String,
         fields: [Google.ProtocolBuffers.Schema.Field],
-        extensionRanges: [ClosedRange<Google.ProtocolBuffers.FieldNumber>] = []
+        extensionRanges: [ClosedRange<Google.ProtocolBuffers.FieldNumber>] = [],
+        reservedNames: Set<String> = []
     ) {
-        self.init(name: name, fields: fields, extensionRanges: extensionRanges, extensions: [])
+        self.init(name: name, fields: fields, extensionRanges: extensionRanges, extensions: [], reservedNames: reservedNames)
     }
 
     public func field(_ number: Google.ProtocolBuffers.FieldNumber) -> Google.ProtocolBuffers.Schema.Field? {

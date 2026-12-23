@@ -58,7 +58,15 @@ extension Google.ProtocolBuffers.Schema.Descriptors {
             else { throw .number(field: scope.name) }
             ranges.append(lower...upper)
         }
-        messages.append(Google.ProtocolBuffers.Schema.Message(name: scope.name, fields: fields, extensionRanges: ranges))
+        var reserved: Set<String> = []
+        if case .repeated(let names) = scope.descriptor.contents[10] {
+            for case .string(let name) in names {
+                reserved.insert(name)
+            }
+        }
+        messages.append(
+            Google.ProtocolBuffers.Schema.Message(name: scope.name, fields: fields, extensionRanges: ranges, reservedNames: reserved)
+        )
     }
 
     func field(

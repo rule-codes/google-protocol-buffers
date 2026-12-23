@@ -21,32 +21,14 @@ extension Google.ProtocolBuffers.Schema.Field.Kind {
 
     private static func unescaped(_ text: String) -> [Byte]? {
         var bytes: [Byte] = []
-        var rest = text.utf8[...]
+        var rest = ArraySlice(text.utf8)
         while let unit = rest.popFirst() {
             guard unit == UInt8(ascii: "\\") else {
                 bytes.append(Byte(bitPattern: unit))
                 continue
             }
-            guard let escape = rest.popFirst() else { return nil }
-            switch escape {
-            case UInt8(ascii: "n"): bytes.append(Byte(bitPattern: 10))
-            case UInt8(ascii: "r"): bytes.append(Byte(bitPattern: 13))
-            case UInt8(ascii: "t"): bytes.append(Byte(bitPattern: 9))
-
-            case UInt8(ascii: "\""), UInt8(ascii: "'"), UInt8(ascii: "\\"):
-                bytes.append(Byte(bitPattern: escape))
-
-            case UInt8(ascii: "0")...UInt8(ascii: "3"):
-                let digits = rest.prefix(2)
-                guard
-                    digits.count == 2,
-                    let value = UInt8(Substring(digits), radix: 8)
-                else { return nil }
-                rest.removeFirst(2)
-                bytes.append(Byte(bitPattern: (escape - UInt8(ascii: "0")) << 6 | value))
-
-            default: return nil
-            }
+            guard let decoded = Google.ProtocolBuffers.Escape.decoded(&rest) else { return nil }
+            bytes.append(contentsOf: decoded)
         }
         return bytes
     }

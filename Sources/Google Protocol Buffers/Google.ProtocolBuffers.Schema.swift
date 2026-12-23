@@ -43,7 +43,8 @@ extension Google.ProtocolBuffers.Schema {
                     name: $0.name,
                     fields: $0.fields,
                     extensionRanges: $0.extensionRanges,
-                    extensions: $0.extensions
+                    extensions: $0.extensions,
+                    reservedNames: $0.reservedNames
                 )
             },
             enums: enums
