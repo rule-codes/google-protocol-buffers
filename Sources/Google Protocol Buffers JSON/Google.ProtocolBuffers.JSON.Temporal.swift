@@ -44,10 +44,14 @@ extension Google.ProtocolBuffers.JSON.Temporal {
         } catch {
             return nil
         }
-        return IETF.RFC.`3339`.DateTime(
-            time: Calendar.Gregorian.Moment(instant),
-            precision: Cardinal(UInt(fraction(timestamp.nanoseconds).digits))
-        ).description
+        do throws(IETF.RFC.`3339`.DateTime.Error) {
+            return try IETF.RFC.`3339`.DateTime(
+                instant,
+                precision: Cardinal(UInt(fraction(timestamp.nanoseconds).digits))
+            ).description
+        } catch {
+            return nil
+        }
     }
 
     static func duration(_ text: String) -> Google.ProtocolBuffers.Duration? {
