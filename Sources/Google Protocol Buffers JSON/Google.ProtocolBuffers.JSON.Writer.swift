@@ -144,9 +144,11 @@ extension Google.ProtocolBuffers.JSON.Writer {
     }
 
     static func floating(_ value: Double, _ shortest: String) -> IETF.RFC.`8259`.Value {
-        if value.isNaN { return .string("NaN") }
-        if value.isInfinite { return .string(value < 0 ? "-Infinity" : "Infinity") }
         let text = shortest.hasSuffix(".0") && shortest != "-0.0" ? String(shortest.dropLast(2)) : shortest
-        return .number(IETF.RFC.`8259`.Number(value, original: IETF.RFC.`8259`.Number.Original(utf8: text)))
+        guard let number = IETF.RFC.`8259`.Number.Original(utf8: text).flatMap(IETF.RFC.`8259`.Number.init) else {
+            if value.isNaN { return .string("NaN") }
+            return .string(value < 0 ? "-Infinity" : "Infinity")
+        }
+        return .number(number)
     }
 }
