@@ -77,7 +77,7 @@ extension Google.ProtocolBuffers.JSON.Reader {
         let decoded =
             isURL
             ? IETF.RFC.`4648`.Base64.URL.decode(text, strictness: strictness)
-            : IETF.RFC.`4648`.Base64.decode(text, strictness: strictness, padding: .omitted)
+            : IETF.RFC.`4648`.Base64.decode(text, strictness: strictness, padding: .optional)
         guard let decoded else { throw Google.ProtocolBuffers.JSON.Error(.format, at: path) }
         return decoded
     }
