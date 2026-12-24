@@ -33,14 +33,14 @@ extension Google.ProtocolBuffers.Schema {
             self.cardinality = cardinality
             self.oneof = oneof
             self.defaultValue = defaultValue
-            self.jsonName = jsonName ?? Self.camel(name)
+            self.jsonName = jsonName ?? Self.jsonName(for: name)
         }
     }
 }
 
 extension Google.ProtocolBuffers.Schema.Field {
 
-    package static func camel(_ name: String) -> String {
+    public static func jsonName(for name: String) -> String {
         var result: [UInt8] = []
         result.reserveCapacity(name.utf8.count)
         var capitalizes = false

@@ -32,7 +32,7 @@ extension Google.ProtocolBuffers.JSON.Writer {
                 for case .string(let declared) in values {
                     let segments = declared.split(separator: ".", omittingEmptySubsequences: false).map { segment in
                         let name = String(segment)
-                        let camel = Google.ProtocolBuffers.Schema.Field.camel(name)
+                        let camel = Google.ProtocolBuffers.Schema.Field.jsonName(for: name)
                         return Google.ProtocolBuffers.JSON.Name.snake(camel) == name ? camel : ""
                     }
                     guard !segments.contains(""), !declared.utf8.contains(UInt8(ascii: ",")) else {

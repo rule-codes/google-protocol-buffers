@@ -42,4 +42,15 @@ extension `Google.ProtocolBuffers.Varint Tests` {
         #expect(Google.ProtocolBuffers.Varint(1 << 33 as UInt64).bool)
         #expect(Google.ProtocolBuffers.Varint(1 << 33 | 5 as UInt64).int32 == 5)
     }
+
+    @Test
+    func `the count is the length of the encoding`() {
+        for shift in 0..<64 {
+            for value in [1 << shift, (1 << shift) - 1, UInt64.max >> shift] as [UInt64] {
+                let varint = Google.ProtocolBuffers.Varint(value)
+                #expect(varint.count == Self.hex(varint).utf8.count / 2)
+            }
+        }
+        #expect(Google.ProtocolBuffers.Varint(-1 as Int32).count == 10)
+    }
 }

@@ -99,4 +99,9 @@ extension `Google.ProtocolBuffers.Schema Tests` {
             try Schema(decoding: Fixture.bytes("0a0922070a014d3a020801"))
         }
     }
+
+    @Test(arguments: [("foo_bar", "fooBar"), ("foo__bar_", "fooBar"), ("foo_1", "foo1"), ("_foo", "Foo"), ("FooBar", "FooBar"), ("", "")])
+    func `the JSON name of a declared name`(name: String, json: String) {
+        #expect(Google.ProtocolBuffers.Schema.Field.jsonName(for: name) == json)
+    }
 }

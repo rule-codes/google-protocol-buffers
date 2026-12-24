@@ -48,4 +48,6 @@ extension Google.ProtocolBuffers.Varint {
     public var sint32: Int32 { Int32(bitPattern: uint32 >> 1 ^ (0 &- (uint32 & 1))) }
 
     public var bool: Bool { uint64 != 0 }
+
+    public var count: Int { (70 - (uint64 | 1).leadingZeroBitCount) / 7 }
 }
