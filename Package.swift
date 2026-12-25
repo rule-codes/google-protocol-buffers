@@ -25,7 +25,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/calendar", branch: "main", traits: ["Gregorian"]),
         .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
-        .package(url: "https://github.com/rule-codes/google", branch: "main"),
+        .package(url: "https://github.com/rule-codes/google-publications", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-3339", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-4648", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-8259", branch: "main"),
@@ -39,7 +39,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Binary", package: "binary"),
                 .product(name: "Byte", package: "byte"),
-                .product(name: "Google", package: "google"),
+                .product(name: "Google", package: "google-publications"),
             ]
         ),
         .target(
