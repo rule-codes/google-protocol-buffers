@@ -31,6 +31,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/ietf-rfc-8259", branch: "main"),
         .package(url: "https://github.com/rule-codes/text", branch: "main", traits: ["Byte"]),
         .package(url: "https://github.com/rule-codes/time", branch: "main"),
+        .package(url: "https://github.com/rule-codes/product", branch: "main", traits: ["Macro"]),
     ],
     targets: [
         .target(
@@ -44,6 +45,7 @@ let package = Package(
         .target(
             name: "Google Protocol Buffers JSON",
             dependencies: [
+                .product(name: "Product Macro", package: "product"),
                 .target(name: "Google Protocol Buffers"),
                 .product(name: "Calendar", package: "calendar"),
                 .product(name: "Calendar Gregorian", package: "calendar"),
