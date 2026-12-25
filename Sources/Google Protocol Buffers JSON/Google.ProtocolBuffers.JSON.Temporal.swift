@@ -22,6 +22,7 @@ extension Google.ProtocolBuffers.JSON.Temporal {
 
     static func timestamp(_ text: String) -> Google.ProtocolBuffers.Timestamp? {
         guard !text.utf8.contains(UInt8(ascii: "t")), !text.utf8.contains(UInt8(ascii: "z")) else { return nil }
+        guard !text.utf8.starts(with: "0000".utf8) else { return nil }
         if let dot = text.utf8.firstIndex(of: UInt8(ascii: ".")) {
             let digits = text.utf8[text.utf8.index(after: dot)...].prefix { UInt8(ascii: "0")...UInt8(ascii: "9") ~= $0 }
             guard digits.count <= 9 else { return nil }

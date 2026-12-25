@@ -30,6 +30,7 @@ extension `Google.ProtocolBuffers.Timestamp+JSON Tests` {
         "", "1970-01-01", "1970-01-01T00:00:00", "1970-01-01t00:00:00z", "1970-02-29T00:00:00Z", "1970-01-01T24:00:00Z",
         "1970-01-01T00:00:60Z", "1970-01-01T00:00:00.Z", "1970-01-01T00:00:00.0000000001Z", "0000-12-31T23:59:59Z",
         "0001-01-01T00:00:00+00:01", "1970-01-01T00:00:00+24:00", "1970-01-01T00:00:00Z ",
+        "0000-12-31T23:59:59-23:59",
     ])
     func `text that is no timestamp is refused`(text: String) {
         #expect(Google.ProtocolBuffers.Timestamp(jsonString: text) == nil)
