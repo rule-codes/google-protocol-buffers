@@ -27,21 +27,16 @@ extension Google.ProtocolBuffers.JSON.Writer {
             return .string(Google.ProtocolBuffers.JSON.Temporal.text(duration))
 
         case .fieldMask:
-            var names: [String] = []
+            var paths: [String] = []
             if case .repeated(let values) = message[1] {
-                for case .string(let declared) in values {
-                    let segments = declared.split(separator: ".", omittingEmptySubsequences: false).map { segment in
-                        let name = String(segment)
-                        let camel = Google.ProtocolBuffers.Schema.Field.jsonName(for: name)
-                        return Google.ProtocolBuffers.JSON.Name.snake(camel) == name ? camel : ""
-                    }
-                    guard !segments.contains(""), !declared.utf8.contains(UInt8(ascii: ",")) else {
-                        throw Google.ProtocolBuffers.JSON.Error(.unrepresentable, at: path)
-                    }
-                    names.append(segments.joined(separator: "."))
+                for case .string(let path) in values {
+                    paths.append(path)
                 }
             }
-            return .string(names.joined(separator: ","))
+            guard let text = Google.ProtocolBuffers.FieldMask(paths).jsonText else {
+                throw Google.ProtocolBuffers.JSON.Error(.unrepresentable, at: path)
+            }
+            return .string(text)
 
         case .structure:
             var members: Members = []

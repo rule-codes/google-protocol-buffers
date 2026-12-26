@@ -29,12 +29,10 @@ extension Google.ProtocolBuffers.JSON.Reader {
             try put(.singular(.int32(duration.nanoseconds)), 2, into: &message, path: path)
 
         case .fieldMask:
-            var paths: [Google.ProtocolBuffers.Message.Value] = []
-            for name in try string(json, path: path).split(separator: ",") {
-                guard let snake = Google.ProtocolBuffers.JSON.Name.snake(name) else { throw Google.ProtocolBuffers.JSON.Error(.format, at: path) }
-                paths.append(.string(snake))
+            guard let mask = Google.ProtocolBuffers.FieldMask(jsonText: try string(json, path: path)) else {
+                throw Google.ProtocolBuffers.JSON.Error(.format, at: path)
             }
-            try put(.repeated(paths), 1, into: &message, path: path)
+            try put(.repeated(mask.paths.map { .string($0) }), 1, into: &message, path: path)
 
         case .structure:
             var entries: [Google.ProtocolBuffers.Message.MapKey: Google.ProtocolBuffers.Message.Value] = [:]

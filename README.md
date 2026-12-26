@@ -17,7 +17,13 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 
 - `Google Protocol Buffers` (library)
 - `Google Protocol Buffers JSON` (library)
+- `Google Protocol Buffers Form` (library): `Duration` and `FieldMask` as form values, which needs `traits: ["Form"]`
 - `Google Protocol Buffers Text Format` (library)
+
+## Traits
+
+- `JSON`: `Duration` and `FieldMask` are JSON strings over json (in `Google Protocol Buffers JSON`)
+- `Form`
 
 ## Text format
 

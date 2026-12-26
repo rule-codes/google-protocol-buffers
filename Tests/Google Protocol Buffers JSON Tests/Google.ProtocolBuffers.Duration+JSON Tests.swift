@@ -13,12 +13,12 @@ extension `Google.ProtocolBuffers.Duration+JSON Tests` {
     )
     func `a duration and its string`(seconds: Int64, nanoseconds: Int32, text: String) {
         let duration = Google.ProtocolBuffers.Duration(seconds: seconds, nanoseconds: nanoseconds)
-        #expect(duration?.jsonString == text)
-        #expect(Google.ProtocolBuffers.Duration(jsonString: text) == duration)
+        #expect(duration?.jsonText == text)
+        #expect(Google.ProtocolBuffers.Duration(jsonText: text) == duration)
     }
 
     @Test(arguments: ["", "s", "1", "1.s", ".5s", "+1s", "--1s", "1.0000000001s", "315576000001s", "1s ", "1.5.5s"])
     func `text that is no duration is refused`(text: String) {
-        #expect(Google.ProtocolBuffers.Duration(jsonString: text) == nil)
+        #expect(Google.ProtocolBuffers.Duration(jsonText: text) == nil)
     }
 }

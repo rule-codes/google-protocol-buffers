@@ -16,14 +16,14 @@ extension `Google.ProtocolBuffers.Timestamp+JSON Tests` {
     )
     func `a timestamp and its string`(seconds: Int64, nanoseconds: Int32, text: String) {
         let timestamp = Google.ProtocolBuffers.Timestamp(seconds: seconds, nanoseconds: nanoseconds)
-        #expect(timestamp?.jsonString == text)
-        #expect(Google.ProtocolBuffers.Timestamp(jsonString: text) == timestamp)
+        #expect(timestamp?.jsonText == text)
+        #expect(Google.ProtocolBuffers.Timestamp(jsonText: text) == timestamp)
     }
 
     @Test
     func `an offset is read`() {
-        #expect(Google.ProtocolBuffers.Timestamp(jsonString: "1970-01-01T01:30:00+01:30")?.seconds == 0)
-        #expect(Google.ProtocolBuffers.Timestamp(jsonString: "1969-12-31T23:00:00-01:00")?.seconds == 0)
+        #expect(Google.ProtocolBuffers.Timestamp(jsonText: "1970-01-01T01:30:00+01:30")?.seconds == 0)
+        #expect(Google.ProtocolBuffers.Timestamp(jsonText: "1969-12-31T23:00:00-01:00")?.seconds == 0)
     }
 
     @Test(arguments: [
@@ -33,6 +33,6 @@ extension `Google.ProtocolBuffers.Timestamp+JSON Tests` {
         "0000-12-31T23:59:59-23:59",
     ])
     func `text that is no timestamp is refused`(text: String) {
-        #expect(Google.ProtocolBuffers.Timestamp(jsonString: text) == nil)
+        #expect(Google.ProtocolBuffers.Timestamp(jsonText: text) == nil)
     }
 }
