@@ -450,4 +450,16 @@ extension `Google.ProtocolBuffers.JSON Tests` {
         #expect(throws: refused) { try Fixture.read(json, "t.Shapes", shallow) }
         #expect(Self.refusal(message, nil, shallow) == refused)
     }
+
+    @Test
+    func `a whole number is read as the standard library reads it, over its whole range`() throws {
+        let spread = (0..<64).map { UInt64($0) &* 0x9e37_79b9_7f4a_7c15 >> UInt64($0) }
+        for value in [0, 1, .max, .max - 1] + spread {
+            #expect(try Fixture.read(#"{"uint64":"\#(value)"}"#, "t.Scalars")["uint64"] == .singular(.uint64(value)))
+            let signed = Int64(bitPattern: value)
+            for value in [signed, 0 &- signed, .min, .max, .min + 1] {
+                #expect(try Fixture.read(#"{"int64":"\#(value)"}"#, "t.Scalars")["int64"] == .singular(.int64(value)))
+            }
+        }
+    }
 }

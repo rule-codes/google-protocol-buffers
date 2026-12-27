@@ -34,7 +34,6 @@ extension Google.ProtocolBuffers.TextFormat.Reader {
     }
 
     private mutating func entry(into block: inout Google.ProtocolBuffers.TextFormat.Block) throws(Google.ProtocolBuffers.TextFormat.Error) {
-        scanner.skip()
         let start = scanner.offset
         let type = block.message.type
         switch try name() {

@@ -39,6 +39,6 @@ extension Google.ProtocolBuffers.TextFormat.Scanner {
         var rest = ArraySlice(units)
         guard let decoded = Google.ProtocolBuffers.Escape.decoded(&rest) else { throw error(.escape, at: start) }
         value.append(contentsOf: decoded)
-        for _ in 0..<Swift.max(0, units.count - rest.count) { advance() }
+        for _ in stride(from: rest.count, to: units.count, by: 1) { advance() }
     }
 }

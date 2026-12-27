@@ -1,0 +1,23 @@
+[
+  {
+    "place": "Sources/Google Protocol Buffers/Google.ProtocolBuffers.FieldNumber.swift init precondition",
+    "digest": "956559d43e748c3e-661c483b3c10fc6b",
+    "claim": "precondition",
+    "reason": "init(integerLiteral:) is the requirement of ExpressibleByIntegerLiteral, which can neither throw nor return nil. It stops only for a literal outside 1 to 536870911, which init?(exactly:) refuses; a number that is no literal goes through init?(exactly:).",
+    "writer": 9932
+  },
+  {
+    "place": "Sources/Google Protocol Buffers JSON/Google.ProtocolBuffers.JSON.Reader+scalar.swift Google.ProtocolBuffers.JSON.Reader.scalar unrun",
+    "digest": "9fb7db7808301ba7",
+    "claim": "unreachable",
+    "reason": "No input reaches it. scalar has three callers: element, which handles a message and an enum itself before it calls scalar; key, whose kind is that of a map key, and Schema.Field.check refuses a map whose key kind is not isMapKey, which a message and an enum are not; and read(_:_:into:path:depth:) with the kind of a .wrapper, which Special.init gives as one of nine scalar kinds. The switch over Kind must be exhaustive.",
+    "writer": 9932
+  },
+  {
+    "place": "Sources/Google Protocol Buffers JSON/Google.ProtocolBuffers.JSON.Temporal.swift Google.ProtocolBuffers.JSON.Temporal.text unrun",
+    "digest": "ead2636d983da35e",
+    "claim": "unreachable",
+    "reason": "No input reaches it. Time.Instant refuses only nanoseconds outside 0 to 999999999 and DateTime only a year outside 0 to 9999, and Timestamp.init?(seconds:nanoseconds:) refuses both: it holds 0001-01-01 to 9999-12-31 and 0 to 999999999. Both initializers throw, so the compiler asks for the catch.",
+    "writer": 9932
+  }
+]
