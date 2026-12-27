@@ -19,8 +19,7 @@ extension Google.ProtocolBuffers.TextFormat {
 extension Google.ProtocolBuffers.TextFormat.Scanner {
 
     func error(_ reason: Google.ProtocolBuffers.TextFormat.Error.Reason, at position: Int? = nil) -> Google.ProtocolBuffers.TextFormat.Error {
-        let map = Text.Line.Map(scanning: input)
-        return Google.ProtocolBuffers.TextFormat.Error(reason, at: map.location(for: Text.Position(_unchecked: Ordinal(UInt(position ?? offset)))))
+        Google.ProtocolBuffers.TextFormat.Error(reason, at: Text.Location(of: position ?? offset, in: input[...]))
     }
 
     func validate() throws(Google.ProtocolBuffers.TextFormat.Error) {
