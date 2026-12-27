@@ -29,6 +29,21 @@ extension `Google.ProtocolBuffers.Stream Tests` {
     }
 
     @Test
+    func `streams are equal at the same offset only`() throws {
+        var read = Google.ProtocolBuffers.Stream()
+        read.append(Fixture.bytes("010803"))
+        var same = read
+        #expect(read == same)
+        _ = try read.next()
+        var short = Google.ProtocolBuffers.Stream()
+        short.append(Fixture.bytes("03"))
+        #expect(read != same)
+        #expect(read != short)
+        _ = try same.next()
+        #expect(Set([read, same]).count == 1)
+    }
+
+    @Test
     func `a stream refuses an end inside a message and a length over the limit`() throws {
         var stream = Google.ProtocolBuffers.Stream(limits: Google.ProtocolBuffers.Limits(size: 4))
         stream.append(Fixture.bytes("0308"))

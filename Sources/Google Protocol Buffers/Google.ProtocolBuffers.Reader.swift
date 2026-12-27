@@ -20,6 +20,20 @@ extension Google.ProtocolBuffers {
     }
 }
 
+extension Google.ProtocolBuffers.Reader: Hashable {
+
+    public static func == (left: Self, right: Self) -> Bool {
+        left.offset == right.offset && left.depth == right.depth && left.limits == right.limits && left.input == right.input
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(offset)
+        hasher.combine(depth)
+        hasher.combine(limits)
+        hasher.combine(input)
+    }
+}
+
 extension Google.ProtocolBuffers.Reader {
 
     public init(

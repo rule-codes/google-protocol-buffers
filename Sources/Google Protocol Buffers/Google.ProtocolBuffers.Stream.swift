@@ -17,6 +17,19 @@ extension Google.ProtocolBuffers {
     }
 }
 
+extension Google.ProtocolBuffers.Stream: Hashable {
+
+    public static func == (left: Self, right: Self) -> Bool {
+        left.input.startIndex == right.input.startIndex && left.limits == right.limits && left.input == right.input
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(input.startIndex)
+        hasher.combine(limits)
+        hasher.combine(input)
+    }
+}
+
 extension Google.ProtocolBuffers.Stream {
 
     public var isAtEnd: Bool { input.isEmpty }

@@ -26,6 +26,18 @@ extension `Google.ProtocolBuffers.Reader Tests` {
     }
 
     @Test
+    func `readers are equal at the same offset only`() throws {
+        var read = try Google.ProtocolBuffers.Reader(Fixture.bytes("0101"))
+        var same = read
+        #expect(read == same)
+        _ = try read.varint()
+        #expect(read != same)
+        #expect(try read != Google.ProtocolBuffers.Reader(Fixture.bytes("01")))
+        _ = try same.varint()
+        #expect(Set([read, same]).count == 1)
+    }
+
+    @Test
     func `depth and size are limited`() throws {
         let limits = Google.ProtocolBuffers.Limits(depth: 2, size: 8)
         #expect(Self.error("0b0b0b0c0c0c", limits) == .depth(limit: 2))
