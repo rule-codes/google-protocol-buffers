@@ -186,6 +186,12 @@ extension `Google.ProtocolBuffers.Message Tests` {
     }
 
     @Test
+    func `map keys of different kinds are ordered by their kind`() {
+        let keys: [Google.ProtocolBuffers.Message.MapKey] = [.string(""), .bool(false), .uint64(0), .uint32(0), .int64(0), .int32(9)]
+        #expect(keys.sorted() == keys.reversed())
+    }
+
+    @Test
     func `a string is checked where its field asks for it`() throws {
         let schema = try Fixture.schema()
         #expect(throws: Google.ProtocolBuffers.Error.utf8(field: "s")) { try Self.read("7201ff", "t.All", schema) }

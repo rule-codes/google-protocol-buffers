@@ -248,6 +248,12 @@ extension `Google.ProtocolBuffers.TextFormat Tests` {
     }
 
     @Test
+    func `Any is written expanded when the messages inside it are known at every depth`() throws {
+        let expanded = "any { [type.googleapis.com/t.M] { child { } children { } tree { key: 1 value { } } } }"
+        #expect(try Self.line(expanded) == expanded)
+    }
+
+    @Test
     func `one line and several lines`() throws {
         let text = "i32: 1\nchild {\n  child {\n  }\n  list: 2\n}\n"
         let message = try Self.read(text)

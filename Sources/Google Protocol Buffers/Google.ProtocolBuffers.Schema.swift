@@ -9,8 +9,8 @@ extension Google.ProtocolBuffers {
         public let enums: [String: Enum]
 
         init(trusted messages: [Message], enums: [Enum] = []) {
-            self.messages = Dictionary(messages.map { ($0.name, $0) }) { $1 }
-            self.enums = Dictionary(enums.map { ($0.name, $0) }) { $1 }
+            self.messages = Dictionary(uniqueKeysWithValues: messages.map { ($0.name, $0) })
+            self.enums = Dictionary(uniqueKeysWithValues: enums.map { ($0.name, $0) })
         }
     }
 }

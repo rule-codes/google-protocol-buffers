@@ -26,6 +26,20 @@ extension `Google.ProtocolBuffers.WellKnown Tests` {
     }
 
     @Test
+    func `Duration and Timestamp are ordered by seconds, then by nanoseconds`() throws {
+        let durations = try [(1, 0), (0, 2), (0, 1)].map { try #require(Google.ProtocolBuffers.Duration(seconds: $0.0, nanoseconds: Int32($0.1))) }
+        #expect(durations.sorted() == durations.reversed())
+        let timestamps = try [(1, 0), (0, 2), (0, 1)].map { try #require(Google.ProtocolBuffers.Timestamp(seconds: $0.0, nanoseconds: Int32($0.1))) }
+        #expect(timestamps.sorted() == timestamps.reversed())
+    }
+
+    @Test
+    func `a Struct literal that names a key twice keeps the last value`() {
+        let written = Google.ProtocolBuffers.Struct(dictionaryLiteral: ("a", .number(1)), ("a", .number(2)))
+        #expect(written == ["a": .number(2)])
+    }
+
+    @Test
     func `Struct, Value and ListValue`() throws {
         try Self.check(Google.ProtocolBuffers.Value.null, "0800")
         try Self.check(Google.ProtocolBuffers.Value.number(0), "110000000000000000")

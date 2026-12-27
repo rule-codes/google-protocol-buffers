@@ -1,4 +1,5 @@
 import Google_Protocol_Buffers
+import Google_Protocol_Buffers_Text_Format
 import Testing
 
 @Suite
@@ -60,6 +61,23 @@ extension `Google.ProtocolBuffers.Schema Tests` {
     func `the descriptor schema and the well-known types are what their files say`() throws {
         #expect(try Schema(decoding: Fixture.bytes(Fixture.descriptor)) == .descriptor)
         #expect(try Schema(decoding: Fixture.bytes(Fixture.wellKnown)) == .wellKnown)
+    }
+
+    @Test(
+        arguments: [
+            ("TYPE_FLOAT", "1.5", Google.ProtocolBuffers.Message.Value.float(1.5)),
+            ("TYPE_INT64", "-9223372036854775808", .int64(.min)),
+            ("TYPE_UINT32", "4294967295", .uint32(.max)),
+            ("TYPE_UINT64", "18446744073709551615", .uint64(.max)),
+        ]
+    )
+    func `the text of a number's default is read as its kind`(type: String, text: String, value: Google.ProtocolBuffers.Message.Value) throws {
+        let set = try Google.ProtocolBuffers.Message(
+            text: #"file { name: "a" message_type { name: "M" field { name: "a" number: 1 label: LABEL_OPTIONAL type: \#(type) default_value: "\#(text)" } } }"#,
+            as: "google.protobuf.FileDescriptorSet",
+            in: .descriptor
+        )
+        #expect(try Schema(decoding: set.bytes()).messages["M"]?.field("a")?.defaultValue == value)
     }
 
     @Test
