@@ -23,16 +23,18 @@ extension Google.ProtocolBuffers.Message.Content {
     }
 
     mutating func append(_ value: Google.ProtocolBuffers.Message.Value) {
-        guard case .repeated(var values) = self else { return }
-        self = .repeated([])
-        values.append(value)
-        self = .repeated(values)
+        if case .repeated(var values) = self {
+            self = .repeated([])
+            values.append(value)
+            self = .repeated(values)
+        }
     }
 
     mutating func insert(_ value: Google.ProtocolBuffers.Message.Value, for key: Google.ProtocolBuffers.Message.MapKey) {
-        guard case .map(var entries) = self else { return }
-        self = .map([:])
-        entries[key] = value
-        self = .map(entries)
+        if case .map(var entries) = self {
+            self = .map([:])
+            entries[key] = value
+            self = .map(entries)
+        }
     }
 }

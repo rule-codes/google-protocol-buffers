@@ -1,3 +1,4 @@
+internal import ASCII
 internal import Google_Protocol_Buffers
 
 extension Google.ProtocolBuffers.JSON {
@@ -13,26 +14,26 @@ extension Google.ProtocolBuffers.JSON {
 extension Google.ProtocolBuffers.JSON.Integer {
 
     static func isNumber(_ text: String) -> Bool {
-        var rest = Substring(text).utf8[...]
+        var rest = Substring(text).utf8
         func digits() -> Int {
             var count = 0
-            while let unit = rest.first, UInt8(ascii: "0")...UInt8(ascii: "9") ~= unit {
-                rest.removeFirst()
+            while let unit = rest.first, ASCII.Classification.isDigit(unit) {
+                rest = rest.dropFirst()
                 count += 1
             }
             return count
         }
-        if rest.first == UInt8(ascii: "-") { rest.removeFirst() }
+        if rest.first == UInt8(ascii: "-") { rest = rest.dropFirst() }
         let leadsWithZero = rest.first == UInt8(ascii: "0")
         let whole = digits()
         guard whole > 0, whole == 1 || !leadsWithZero else { return false }
         if rest.first == UInt8(ascii: ".") {
-            rest.removeFirst()
+            rest = rest.dropFirst()
             guard digits() > 0 else { return false }
         }
         if rest.first == UInt8(ascii: "e") || rest.first == UInt8(ascii: "E") {
-            rest.removeFirst()
-            if rest.first == UInt8(ascii: "+") || rest.first == UInt8(ascii: "-") { rest.removeFirst() }
+            rest = rest.dropFirst()
+            if rest.first == UInt8(ascii: "+") || rest.first == UInt8(ascii: "-") { rest = rest.dropFirst() }
             guard digits() > 0 else { return false }
         }
         return rest.isEmpty
@@ -40,17 +41,23 @@ extension Google.ProtocolBuffers.JSON.Integer {
 
     init(_ text: String) throws(Google.ProtocolBuffers.JSON.Error.Reason) {
         guard Self.isNumber(text) else { throw .number }
-        let parts = text.split(maxSplits: 1, omittingEmptySubsequences: false) { $0 == "e" || $0 == "E" }
-        let mantissa = parts[0].drop { $0 == "-" }.split(separator: ".", omittingEmptySubsequences: false)
-        var digits = Array(mantissa[0].utf8)
-        var scale = 0
-        if mantissa.count > 1 {
-            digits += mantissa[1].utf8
-            scale = -mantissa[1].utf8.count
+        var digits: [UInt8] = []
+        var decimals = 0
+        var isFraction = false
+        var rest = Substring(text).utf8
+        while let unit = rest.first, unit | 0x20 != UInt8(ascii: "e") {
+            rest = rest.dropFirst()
+            if ASCII.Classification.isDigit(unit) {
+                digits.append(unit)
+                if isFraction { decimals += 1 }
+            } else if unit == UInt8(ascii: ".") {
+                isFraction = true
+            }
         }
+        var trailing = 0
         while digits.last == UInt8(ascii: "0") {
-            digits.removeLast()
-            scale += 1
+            _ = digits.popLast()
+            trailing += 1
         }
         let significant = digits.drop { $0 == UInt8(ascii: "0") }
         guard !significant.isEmpty else {
@@ -58,17 +65,17 @@ extension Google.ProtocolBuffers.JSON.Integer {
             return
         }
         var exponent = 0
-        if parts.count > 1 {
-            guard let written = Int(parts[1]), -1_000_000...1_000_000 ~= written else { throw .range }
+        if !rest.isEmpty {
+            guard let written = Int(Substring(rest.dropFirst())), -1_000_000...1_000_000 ~= written else { throw .range }
             exponent = written
         }
-        let zeros = scale + exponent
+        let zeros = exponent &+ trailing &- decimals
         guard zeros >= 0 else { throw .number }
-        guard zeros <= 20 else { throw .range }
+        guard zeros <= 19 else { throw .range }
         var magnitude: UInt64 = 0
         for unit in Array(significant) + Array(repeating: UInt8(ascii: "0"), count: zeros) {
             let (scaled, scaledOverflow) = magnitude.multipliedReportingOverflow(by: 10)
-            let (sum, sumOverflow) = scaled.addingReportingOverflow(UInt64(unit - UInt8(ascii: "0")))
+            let (sum, sumOverflow) = scaled.addingReportingOverflow(UInt64(unit & 0x0f))
             guard !scaledOverflow, !sumOverflow else { throw .range }
             magnitude = sum
         }
@@ -76,13 +83,7 @@ extension Google.ProtocolBuffers.JSON.Integer {
     }
 
     func value<Value: FixedWidthInteger>(as type: Value.Type = Value.self) throws(Google.ProtocolBuffers.JSON.Error.Reason) -> Value {
-        guard isNegative else {
-            guard let value = Value(exactly: magnitude) else { throw .range }
-            return value
-        }
-        guard Value.isSigned, magnitude <= UInt64(Int64.max) + 1,
-            let value = Value(exactly: Int64(bitPattern: 0 &- magnitude))
-        else { throw .range }
+        guard let value = Value(isNegative: isNegative, magnitude: magnitude) else { throw .range }
         return value
     }
 }

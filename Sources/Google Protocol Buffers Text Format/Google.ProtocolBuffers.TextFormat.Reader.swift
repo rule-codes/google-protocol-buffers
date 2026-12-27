@@ -1,3 +1,4 @@
+internal import ASCII
 internal import Byte
 internal import Google_Protocol_Buffers
 
@@ -45,9 +46,10 @@ extension Google.ProtocolBuffers.TextFormat.Reader {
             throw scanner.error(.syntax(expected: "'{' or '<'"))
         }
         guard depth < limits.depth else { throw scanner.error(.depth(limit: limits.depth)) }
-        depth += 1
+        let outer = depth
+        depth = outer + 1
         let value = try read(&self, close)
-        depth -= 1
+        depth = outer
         return value
     }
 
@@ -72,8 +74,8 @@ extension Google.ProtocolBuffers.TextFormat.Reader {
     }
 
     mutating func name() throws(Google.ProtocolBuffers.TextFormat.Error) -> Google.ProtocolBuffers.TextFormat.Name {
-        guard let next = scanner.peek() else { throw scanner.error(.syntax(expected: "a field name")) }
-        if Google.ProtocolBuffers.TextFormat.Scanner.isDigit(next) {
+        let next = scanner.peek()
+        if let next, ASCII.Classification.isDigit(next) {
             guard case .decimal(let digits) = try scanner.number() else {
                 throw scanner.error(.syntax(expected: "a decimal field number"))
             }

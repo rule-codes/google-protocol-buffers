@@ -44,13 +44,14 @@ extension Google.ProtocolBuffers.TextFormat.Writer {
     }
 
     mutating func block(_ name: String, _ write: (inout Self) throws(Google.ProtocolBuffers.Error) -> Void) throws(Google.ProtocolBuffers.Error) {
-        guard depth < limits.depth else { throw .depth(limit: limits.depth) }
+        let outer = depth
+        let deeper = try limits.deeper(than: outer)
         start(name)
         text += " {"
         end()
-        depth += 1
+        depth = deeper
         try write(&self)
-        depth -= 1
+        depth = outer
         start("}")
         end()
     }
@@ -59,19 +60,29 @@ extension Google.ProtocolBuffers.TextFormat.Writer {
         if try expand(message) { return }
         let extensions = Set(message.type.extensions.map(\.number))
         for (number, content) in message.contents.sorted(by: { $0.key < $1.key }) {
-            guard let field = message.type.field(number) else { continue }
-            let name = extensions.contains(number) ? "[\(field.name)]" : Self.name(of: field)
-            switch content {
-            case .singular(let value):
+            if let field = message.type.field(number) {
+                try write(content, field, extensions.contains(number) ? "[\(field.name)]" : Self.name(of: field))
+            }
+        }
+        try write(message.unknown)
+    }
+
+    private mutating func write(
+        _ content: Google.ProtocolBuffers.Message.Content,
+        _ field: Google.ProtocolBuffers.Schema.Field,
+        _ name: String
+    ) throws(Google.ProtocolBuffers.Error) {
+        switch content {
+        case .singular(let value):
+            try write(value, field.kind, name)
+
+        case .repeated(let values):
+            for value in values {
                 try write(value, field.kind, name)
+            }
 
-            case .repeated(let values):
-                for value in values {
-                    try write(value, field.kind, name)
-                }
-
-            case .map(let entries):
-                guard case .map(let key) = field.cardinality else { continue }
+        case .map(let entries):
+            if case .map(let key) = field.cardinality {
                 for (entry, value) in entries.sorted(by: { $0.key < $1.key }) {
                     try block(name) { writer throws(Google.ProtocolBuffers.Error) in
                         try writer.write(entry.value, key, "key")
@@ -80,13 +91,11 @@ extension Google.ProtocolBuffers.TextFormat.Writer {
                 }
             }
         }
-        try write(message.unknown)
     }
 
     private static func name(of field: Google.ProtocolBuffers.Schema.Field) -> String {
-        guard case .message(let type, .delimited) = field.kind else { return field.name }
-        let short = type.split(separator: ".").last.map(String.init) ?? type
-        return short.lowercased() == field.name ? short : field.name
+        guard let group = field.kind.group, group.lowercased() == field.name else { return field.name }
+        return group
     }
 
     private mutating func write(
@@ -135,7 +144,7 @@ extension Google.ProtocolBuffers.TextFormat.Writer {
             default:
                 quoted.append(UInt8(ascii: "\\"))
                 for shift in [6, 3, 0] {
-                    quoted.append(UInt8(ascii: "0") + (byte >> shift) & 7)
+                    quoted.append(UInt8(ascii: "0") | (byte >> shift) & 7)
                 }
             }
         }
@@ -176,6 +185,6 @@ extension Google.ProtocolBuffers.TextFormat.Writer {
 
     private static func hexadecimal(_ value: UInt64, width: Int) -> String {
         let digits = String(value, radix: 16)
-        return "0x" + String(repeating: "0", count: width - digits.count) + digits
+        return "0x" + String(repeating: "0", count: Swift.max(0, width - digits.count)) + digits
     }
 }

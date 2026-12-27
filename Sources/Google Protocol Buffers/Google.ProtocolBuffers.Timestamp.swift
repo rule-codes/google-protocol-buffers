@@ -38,7 +38,7 @@ extension Google.ProtocolBuffers.Timestamp: Google.ProtocolBuffers.WellKnown {
 
     public init(_ message: Google.ProtocolBuffers.Message) throws(Google.ProtocolBuffers.Error) {
         try message.check(Self.type)
-        guard let value = Self(seconds: message.int64(1) ?? 0, nanoseconds: message.int32(2) ?? 0) else {
+        guard let value = Self(seconds: message.int64(1) ?? 0, nanoseconds: message.number(2)) else {
             throw .value(type: Self.type.name)
         }
         self = value

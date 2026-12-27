@@ -26,14 +26,14 @@ extension Google.ProtocolBuffers.Schema.Descriptors {
         name.hasPrefix(".") ? String(name.dropFirst()) : name
     }
 
-    private static func join(_ prefix: String, _ name: String?) -> String {
-        prefix.isEmpty ? name ?? "" : "\(prefix).\(name ?? "")"
+    private static func join(_ prefix: String, _ name: String) -> String {
+        prefix.isEmpty ? name : "\(prefix).\(name)"
     }
 
     mutating func collect(_ file: Google.ProtocolBuffers.Message) throws(Google.ProtocolBuffers.Schema.Error) {
         var features = Google.ProtocolBuffers.Features(edition: try Self.edition(file))
         try Self.override(&features, file.message(8)?.message(50))
-        let package = file.string(2) ?? ""
+        let package = file.text(2)
         for `enum` in file.messages(5) {
             try collect(enum: `enum`, features, in: package)
         }
@@ -47,13 +47,13 @@ extension Google.ProtocolBuffers.Schema.Descriptors {
         let oneofs = scope.descriptor.messages(8)
         var fields: [Google.ProtocolBuffers.Schema.Field] = []
         for descriptor in scope.descriptor.messages(2) {
-            fields.append(try field(descriptor, scope.features, in: oneofs, prefix: nil))
+            fields.append(try field(descriptor, scope.features, in: oneofs, isExtension: false))
         }
         var ranges: [ClosedRange<Google.ProtocolBuffers.FieldNumber>] = []
         for range in scope.descriptor.messages(5) {
             guard
-                let lower = Self.number(range.int32(1) ?? 0),
-                let upper = Self.number((range.int32(2) ?? 0) &- 1),
+                let lower = Self.number(range.number(1)),
+                let upper = Self.number(range.number(2) &- 1),
                 lower <= upper
             else { throw .number(field: scope.name) }
             ranges.append(lower...upper)
@@ -73,22 +73,20 @@ extension Google.ProtocolBuffers.Schema.Descriptors {
         _ descriptor: Google.ProtocolBuffers.Message,
         _ inherited: Google.ProtocolBuffers.Features,
         in oneofs: [Google.ProtocolBuffers.Message],
-        prefix: String?
+        isExtension: Bool
     ) throws(Google.ProtocolBuffers.Schema.Error) -> Google.ProtocolBuffers.Schema.Field {
-        let short = descriptor.string(1) ?? ""
-        let name = prefix == nil ? short : Self.path(short)
-        guard let number = Self.number(descriptor.int32(3) ?? 0) else { throw .number(field: name) }
+        let name = descriptor.text(1)
+        guard let number = Self.number(descriptor.number(3)) else { throw .number(field: name) }
         var features = inherited
         var oneof: String?
         if let index = descriptor.int32(9) {
-            guard oneofs.indices.contains(Int(index)) else { throw .oneof(field: name) }
-            let declared = oneofs[Int(index)]
+            guard index >= 0, let declared = oneofs.dropFirst(Int(index)).first else { throw .oneof(field: name) }
             try Self.override(&features, declared.message(2)?.message(1))
             if descriptor.bool(17) != true { oneof = declared.string(1) }
         }
         try Self.override(&features, descriptor.message(8)?.message(21))
         let isRepeated = descriptor.choice(4) == Label.repeated
-        if isRepeated, let entry = entries[Self.path(descriptor.string(6) ?? "")] {
+        if isRepeated, let entry = entries[Self.path(descriptor.text(6))] {
             return try map(entry, name, number, descriptor.string(10))
         }
         let kind = try kind(descriptor, features, name)
@@ -111,7 +109,7 @@ extension Google.ProtocolBuffers.Schema.Descriptors {
                 guard let value = kind.value(text) else { throw .defaultValue(field: name) }
                 return value
             },
-            jsonName: prefix == nil ? descriptor.string(10) : nil
+            jsonName: isExtension ? nil : descriptor.string(10)
         )
     }
 }
@@ -119,7 +117,7 @@ extension Google.ProtocolBuffers.Schema.Descriptors {
 extension Google.ProtocolBuffers.Schema.Descriptors {
 
     private static func edition(_ file: Google.ProtocolBuffers.Message) throws(Google.ProtocolBuffers.Schema.Error) -> Google.ProtocolBuffers.Edition {
-        switch file.string(12) ?? "" {
+        switch file.text(12) {
         case "", "proto2": return .proto2
 
         case "proto3": return .proto3
@@ -129,7 +127,7 @@ extension Google.ProtocolBuffers.Schema.Descriptors {
 
         default: break
         }
-        throw .edition(file: file.string(1) ?? "")
+        throw .edition(file: file.text(1))
     }
 
     private static func override(_ features: inout Google.ProtocolBuffers.Features, _ set: Google.ProtocolBuffers.Message?) throws(Google.ProtocolBuffers.Schema.Error) {
@@ -148,9 +146,9 @@ extension Google.ProtocolBuffers.Schema.Descriptors {
         var features = inherited
         try Self.override(&features, descriptor.message(3)?.message(7))
         let `enum` = Google.ProtocolBuffers.Schema.Enum(
-            name: Self.join(prefix, descriptor.string(1)),
+            name: Self.join(prefix, descriptor.text(1)),
             type: features.enumType,
-            values: descriptor.messages(2).map { Google.ProtocolBuffers.Schema.Enum.Value($0.string(1) ?? "", $0.int32(2) ?? 0) }
+            values: descriptor.messages(2).map { Google.ProtocolBuffers.Schema.Enum.Value($0.text(1), $0.number(2)) }
         )
         enums.append(`enum`)
         named[`enum`.name] = `enum`
@@ -161,7 +159,7 @@ extension Google.ProtocolBuffers.Schema.Descriptors {
         _ inherited: Google.ProtocolBuffers.Features,
         in prefix: String
     ) throws(Google.ProtocolBuffers.Schema.Error) {
-        let name = Self.join(prefix, descriptor.string(1))
+        let name = Self.join(prefix, descriptor.text(1))
         let options = descriptor.message(7)
         if options?.bool(1) == true { throw .messageSet(name: name) }
         var features = inherited
@@ -184,7 +182,7 @@ extension Google.ProtocolBuffers.Schema.Descriptors {
     private mutating func collect(extensions descriptors: [Google.ProtocolBuffers.Message], _ features: Google.ProtocolBuffers.Features, in prefix: String) {
         for descriptor in descriptors {
             var descriptor = descriptor
-            descriptor.put(.string(Self.join(prefix, descriptor.string(1))), at: 1)
+            descriptor.put(.string(Self.join(prefix, descriptor.text(1))), at: 1)
             extensions.append((descriptor, features))
         }
     }
@@ -200,7 +198,7 @@ extension Google.ProtocolBuffers.Schema.Descriptors {
             var features = entry.features
             try Self.override(&features, descriptor.message(8)?.message(21))
             features.messageEncoding = .lengthPrefixed
-            if let number = Self.number(descriptor.int32(3) ?? 0) {
+            if let number = Self.number(descriptor.number(3)) {
                 kinds[number] = try kind(descriptor, features, name)
             }
         }
@@ -225,7 +223,7 @@ extension Google.ProtocolBuffers.Schema.Descriptors {
         _ features: Google.ProtocolBuffers.Features,
         _ name: String
     ) throws(Google.ProtocolBuffers.Schema.Error) -> Google.ProtocolBuffers.Schema.Field.Kind {
-        let type = Self.path(descriptor.string(6) ?? "")
+        let type = Self.path(descriptor.text(6))
         switch descriptor.singular(5) {
         case .enum(1): return .double
         case .enum(2): return .float

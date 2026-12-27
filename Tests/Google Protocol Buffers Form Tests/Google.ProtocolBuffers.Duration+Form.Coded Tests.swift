@@ -13,5 +13,12 @@
             let value = try #require(read.value)
             #expect(try Coder.Text(value).text == "-3.500s")
         }
+
+        @Test
+        func `text that is no duration keeps its text without a value`() {
+            let read = Coder.Text<Google.ProtocolBuffers.Duration>(text: "soon")
+            #expect(read.text == "soon")
+            #expect(read.value == nil)
+        }
     }
 #endif

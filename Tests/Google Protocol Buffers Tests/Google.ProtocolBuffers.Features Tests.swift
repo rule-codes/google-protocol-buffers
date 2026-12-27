@@ -50,4 +50,30 @@ extension `Google.ProtocolBuffers.Features Tests` {
         let unknown = try Self.options("5001")
         #expect(throws: Google.ProtocolBuffers.Schema.Error.feature(number: 10)) { try features.override(with: unknown) }
     }
+
+    @Test
+    func `a set overrides each feature it states`() throws {
+        var features = Google.ProtocolBuffers.Features(edition: .proto2)
+        try features.override(with: try Self.options("0803" + "1001" + "1801" + "2002" + "2802" + "3001" + "3801" + "4001" + "4802"))
+        var expected = Google.ProtocolBuffers.Features(edition: .proto2)
+        expected.fieldPresence = .legacyRequired
+        expected.enumType = .open
+        expected.repeatedFieldEncoding = .packed
+        expected.utf8Validation = .verify
+        expected.messageEncoding = .delimited
+        expected.jsonFormat = .allow
+        expected.enforceNamingStyle = .style2024
+        expected.defaultSymbolVisibility = .exportAll
+        expected.enforceProtoLimits = .protoLimits2026
+        #expect(features == expected)
+        try features.override(with: try Self.options("4002"))
+        #expect(features.defaultSymbolVisibility == .exportTopLevel)
+    }
+
+    @Test
+    func `only a feature set overrides features`() throws {
+        var features = Google.ProtocolBuffers.Features(edition: .proto3)
+        let duration = try Google.ProtocolBuffers.Message("google.protobuf.Duration", in: .wellKnown)
+        #expect(throws: Google.ProtocolBuffers.Schema.Error.unresolved(name: "google.protobuf.Duration")) { try features.override(with: duration) }
+    }
 }

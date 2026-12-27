@@ -35,13 +35,12 @@ extension Google.ProtocolBuffers.TextFormat.Reader {
             }
             return (key, value)
         }
-        guard let key = (key ?? kind.zero).flatMap(Google.ProtocolBuffers.Message.MapKey.init) else {
-            throw scanner.error(.value(field: field.name))
+        var held = value ?? field.kind.zero
+        if held == nil, case .message(let name, _) = field.kind {
+            held = .message(try empty(name))
         }
-        if let value = value ?? field.kind.zero {
-            entries[key] = value
-        } else if case .message(let name, _) = field.kind {
-            entries[key] = .message(try empty(name))
+        if let key = (key ?? kind.zero).flatMap(Google.ProtocolBuffers.Message.MapKey.init) {
+            entries[key] = held
         }
     }
 }

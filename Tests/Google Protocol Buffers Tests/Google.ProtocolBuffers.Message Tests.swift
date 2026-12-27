@@ -227,4 +227,115 @@ extension `Google.ProtocolBuffers.Message Tests` {
             try Message(decoding: Fixture.bytes("8b018b018b018c018c018c01"), as: "t.All", in: schema, limits: limits)
         }
     }
+
+    @Test
+    func `values are equal within one kind only`() {
+        typealias Value = Message.Value
+        let one: [Value] = [
+            .double(1), .float(1), .int32(1), .int64(1), .uint32(1), .uint64(1), .bool(true), .string("1"), .bytes(Fixture.bytes("01")), .enum(1),
+            .message(Google.ProtocolBuffers.Empty().message),
+        ]
+        let two: [Value] = [
+            .double(2), .float(2), .int32(2), .int64(2), .uint32(2), .uint64(2), .bool(false), .string("2"), .bytes(Fixture.bytes("02")), .enum(2),
+            .message(Google.ProtocolBuffers.FieldMask().message),
+        ]
+        let all = one + two
+        #expect(Set(all + all).count == 22)
+        for (index, value) in all.enumerated() {
+            #expect(all.firstIndex(of: value) == index)
+        }
+    }
+
+    @Test
+    func `a map is written in the order of its keys, for every kind of key`() throws {
+        let kinds: [(Field.Kind, [Message.MapKey], String)] = [
+            (.int32, [.int32(-1), .int32(2), .int32(10)], "0a0d08ffffffffffffffffff0110010a04080210010a04080a1001"),
+            (.int64, [.int64(-1), .int64(2), .int64(10)], "0a0d08ffffffffffffffffff0110010a04080210010a04080a1001"),
+            (.uint32, [.uint32(1), .uint32(2), .uint32(.max)], "0a04080110010a04080210010a0808ffffffff0f1001"),
+            (.uint64, [.uint64(1), .uint64(2), .uint64(300)], "0a04080110010a04080210010a0508ac021001"),
+            (.bool, [.bool(false), .bool(true)], "0a04080010010a0408011001"),
+            (.string, [.string("a"), .string("ab"), .string("b")], "0a050a016110010a060a02616210010a050a01621001"),
+        ]
+        for (kind, keys, hex) in kinds {
+            let schema = try Schema(messages: [Schema.Message(name: "M", fields: [Field("m", 1, .int32, .map(key: kind))])])
+            var message = try Message("M", in: schema)
+            try message.set(.map(Dictionary(keys.map { ($0, .int32(1)) }) { $1 }), at: "m")
+            #expect(try Fixture.hex(message.bytes()) == hex)
+            #expect(try Self.read(hex, "M", schema) == message)
+        }
+        #expect(Message.MapKey(.double(1)) == nil)
+        #expect(!(Message.MapKey.bool(true) < .bool(true)))
+        #expect(!(Message.MapKey.bool(false) < .bool(false)))
+        #expect(!(Message.MapKey.int32(1) < .int32(1)))
+        #expect(!(Message.MapKey.int64(1) < .int64(1)))
+        #expect(!(Message.MapKey.uint32(1) < .uint32(1)))
+        #expect(!(Message.MapKey.uint64(1) < .uint64(1)))
+    }
+
+    @Test
+    func `a record of another wire type is unknown for a repeated field and a map, and a map entry drops what it does not name`() throws {
+        let schema = try Self.examples()
+        for (name, hex) in [("Test4", "2d01000000"), ("Test6", "3801")] {
+            let message = try Self.read(hex, name, schema)
+            #expect(message.contents.isEmpty)
+            #expect(try Fixture.hex(message.bytes()) == hex)
+        }
+        #expect(try Self.read("3a070a016118051002", "Test6", schema)["g"] == .map([.string("a"): .int32(2)]))
+    }
+
+    @Test
+    func `a message merges with one of the same fields only`() throws {
+        let small = try Schema(messages: [Schema.Message(name: "M", fields: [Field("a", 1, .int32)])])
+        let large = try Schema(messages: [Schema.Message(name: "M", fields: [Field("a", 1, .int32), Field("b", 2, .int32)])])
+        var message = try Message("M", in: small)
+        let other = try Self.read("08011002", "M", large)
+        #expect(throws: Message.Error.type(name: "M")) { try message.merge(other) }
+    }
+
+    @Test
+    func `an absent name is not there`() throws {
+        var message = try Self.read("089601", "Test1", Self.examples())
+        #expect(!message.has("absent"))
+        message.remove("absent")
+        #expect(message.has("a"))
+    }
+
+    @Test
+    func `the zero of an enum is its first value, or 0 where it has none`() throws {
+        let some = Schema.Enum(name: "S", type: .closed, values: [.init("A", 3), .init("B", 1)])
+        let none = Schema.Enum(name: "N", type: .open, values: [])
+        let schema = try Schema(messages: [Schema.Message(name: "M", fields: [Field("s", 1, .enum(some)), Field("n", 2, .enum(none))])])
+        let message = try Message("M", in: schema)
+        #expect(message["s"] == .singular(.enum(3)))
+        #expect(message["n"] == .singular(.enum(0)))
+    }
+
+    @Test
+    func `a field and an enum deep in the limit are written and one deeper is refused`() throws {
+        let schema = try Schema(messages: [
+            Schema.Message(name: "M", fields: [Field("c", 1, .message("M")), Field("g", 2, .message("M", .delimited)), Field("m", 3, .message("M"), .map(key: .bool))])
+        ])
+        let limits = Google.ProtocolBuffers.Limits(depth: 1)
+        for (hex, fits) in [("0a00", true), ("0a020a00", false), ("1314", true), ("13131414", false), ("1a0408011200", false)] {
+            let message = try Self.read(hex, "M", schema)
+            if fits {
+                #expect(try Fixture.hex(message.bytes(limits: limits)) == hex)
+                #expect(try Message(decoding: Fixture.bytes(hex), as: "M", in: schema, limits: limits) == message)
+            } else {
+                #expect(throws: Google.ProtocolBuffers.Error.depth(limit: 1)) { try message.bytes(limits: limits) }
+                #expect(throws: Google.ProtocolBuffers.Error.depth(limit: 1)) {
+                    try Message(decoding: Fixture.bytes(hex), as: "M", in: schema, limits: limits)
+                }
+            }
+        }
+        #expect(try Fixture.hex(Self.read("1a0408011200", "M", schema).bytes(limits: Google.ProtocolBuffers.Limits(depth: 2))) == "1a0408011200")
+    }
+
+    @Test
+    func `a merge appends the unknown fields of the other`() throws {
+        let schema = try Self.examples()
+        var message = try Self.read("08014001", "Test1", schema)
+        try message.merge(try Self.read("08024802", "Test1", schema))
+        #expect(try Fixture.hex(message.bytes()) == "080240014802")
+    }
 }

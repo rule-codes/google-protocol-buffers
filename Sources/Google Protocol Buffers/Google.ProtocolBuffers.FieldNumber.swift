@@ -17,6 +17,8 @@ extension Google.ProtocolBuffers.FieldNumber {
 
     public static let maximum: Self = 0x1fff_ffff
 
+    static let extensions: ClosedRange<Self> = 1_000...0x1fff_ffff
+
     static let reserved: ClosedRange<Self> = 19_000...19_999
 }
 

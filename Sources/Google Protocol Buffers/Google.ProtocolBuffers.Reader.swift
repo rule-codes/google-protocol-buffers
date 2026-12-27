@@ -74,13 +74,13 @@ extension Google.ProtocolBuffers.Reader {
         guard length <= limits.size else { throw .size(limit: limits.size) }
         guard length <= input.count else { throw .truncated(offset: start) }
         let body = input.prefix(Int(length))
-        input.removeFirst(body.count)
+        input = input.dropFirst(body.count)
         return body
     }
 
     public mutating func message() throws(Google.ProtocolBuffers.Error) -> Self {
-        try limits.check(depth: depth + 1)
-        return Self(try len(), limits: limits, depth: depth + 1)
+        let deeper = try limits.deeper(than: depth)
+        return Self(try len(), limits: limits, depth: deeper)
     }
 
     public mutating func payload(
@@ -115,8 +115,7 @@ extension Google.ProtocolBuffers.Reader {
         _ number: Google.ProtocolBuffers.FieldNumber,
         _ body: (Google.ProtocolBuffers.Tag, inout Self) throws(Google.ProtocolBuffers.Error) -> Void
     ) throws(Google.ProtocolBuffers.Error) {
-        try limits.check(depth: depth + 1)
-        var inner = Self(input, limits: limits, depth: depth + 1)
+        var inner = Self(input, limits: limits, depth: try limits.deeper(than: depth))
         while true {
             let start = inner.offset
             guard let tag = try inner.tag() else { throw .truncated(offset: start) }
@@ -151,9 +150,9 @@ extension Google.ProtocolBuffers.Reader {
         guard input.count >= width else { throw .truncated(offset: offset) }
         var value: Value = 0
         for byte in input.prefix(width).reversed() {
-            value = value << 8 | Value(byte.bitPattern)
+            value = value << 8 | Value(truncatingIfNeeded: byte.bitPattern)
         }
-        input.removeFirst(width)
+        input = input.dropFirst(width)
         return value
     }
 }

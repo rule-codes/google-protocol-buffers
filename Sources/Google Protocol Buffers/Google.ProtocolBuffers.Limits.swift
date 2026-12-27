@@ -21,7 +21,8 @@ extension Google.ProtocolBuffers.Limits {
         guard count <= size else { throw .size(limit: size) }
     }
 
-    func check(depth reached: UInt32) throws(Google.ProtocolBuffers.Error) {
-        guard reached <= depth else { throw .depth(limit: depth) }
+    package func deeper(than reached: UInt32) throws(Google.ProtocolBuffers.Error) -> UInt32 {
+        guard reached < depth else { throw .depth(limit: depth) }
+        return reached + 1
     }
 }

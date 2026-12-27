@@ -1,3 +1,4 @@
+internal import ASCII
 public import Google
 
 extension Google.ProtocolBuffers.Schema {
@@ -48,8 +49,7 @@ extension Google.ProtocolBuffers.Schema.Field {
             if unit == UInt8(ascii: "_") {
                 capitalizes = true
             } else {
-                let isLower = UInt8(ascii: "a")...UInt8(ascii: "z") ~= unit
-                result.append(capitalizes && isLower ? unit - 0x20 : unit)
+                result.append(capitalizes && ASCII.Classification.isLowercase(unit) ? unit & ~0x20 : unit)
                 capitalizes = false
             }
         }

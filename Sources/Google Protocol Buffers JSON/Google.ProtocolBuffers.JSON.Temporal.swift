@@ -1,3 +1,4 @@
+internal import ASCII
 internal import Calendar
 internal import Calendar_Gregorian
 internal import Cardinal
@@ -12,19 +13,19 @@ extension Google.ProtocolBuffers.JSON {
 
 extension Google.ProtocolBuffers.JSON.Temporal {
 
-    static func fraction(_ nanoseconds: Int32) -> (digits: Int, text: String) {
+    static func fraction(_ nanoseconds: Int32) -> (digits: UInt8, text: String) {
         let magnitude = Int(nanoseconds.magnitude)
         guard magnitude != 0 else { return (0, "") }
-        let digits = magnitude % 1_000_000 == 0 ? 3 : magnitude % 1000 == 0 ? 6 : 9
+        let digits: UInt8 = magnitude % 1_000_000 == 0 ? 3 : magnitude % 1000 == 0 ? 6 : 9
         let padded = String(1_000_000_000 + magnitude).dropFirst()
-        return (digits, "." + padded.prefix(digits))
+        return (digits, "." + padded.prefix(Int(digits)))
     }
 
     static func timestamp(_ text: String) -> Google.ProtocolBuffers.Timestamp? {
         guard !text.utf8.contains(UInt8(ascii: "t")), !text.utf8.contains(UInt8(ascii: "z")) else { return nil }
         guard !text.utf8.starts(with: "0000".utf8) else { return nil }
         if let dot = text.utf8.firstIndex(of: UInt8(ascii: ".")) {
-            let digits = text.utf8[text.utf8.index(after: dot)...].prefix { UInt8(ascii: "0")...UInt8(ascii: "9") ~= $0 }
+            let digits = text.utf8[text.utf8.index(after: dot)...].prefix(while: ASCII.Classification.isDigit)
             guard digits.count <= 9 else { return nil }
         }
         do throws(IETF.RFC.`3339`.DateTime.Error) {
@@ -36,18 +37,9 @@ extension Google.ProtocolBuffers.JSON.Temporal {
     }
 
     static func text(_ timestamp: Google.ProtocolBuffers.Timestamp) -> String? {
-        let instant: Time.Instant
         do {
-            instant = try Time.Instant(
-                secondsSinceUnixEpoch: timestamp.seconds,
-                nanosecondFraction: timestamp.nanoseconds
-            )
-        } catch {
-            return nil
-        }
-        do throws(IETF.RFC.`3339`.DateTime.Error) {
             return try IETF.RFC.`3339`.DateTime(
-                instant,
+                Time.Instant(secondsSinceUnixEpoch: timestamp.seconds, nanosecondFraction: timestamp.nanoseconds),
                 precision: Cardinal(UInt(fraction(timestamp.nanoseconds).digits))
             ).description
         } catch {
@@ -62,9 +54,9 @@ extension Google.ProtocolBuffers.JSON.Temporal {
         if isNegative { body = body.dropFirst() }
         let parts = body.split(separator: ".", omittingEmptySubsequences: false)
         func isDigits(_ part: Substring) -> Bool {
-            !part.isEmpty && part.utf8.allSatisfy { UInt8(ascii: "0")...UInt8(ascii: "9") ~= $0 }
+            !part.isEmpty && part.utf8.allSatisfy(ASCII.Classification.isDigit)
         }
-        guard parts.count <= 2, parts.allSatisfy(isDigits), let seconds = Int64(parts[0]) else { return nil }
+        guard parts.count <= 2, parts.allSatisfy(isDigits), let seconds = parts.first.flatMap({ Int64($0) }) else { return nil }
         var nanoseconds: Int32 = 0
         if parts.count == 2 {
             let digits = parts[1]
@@ -74,8 +66,8 @@ extension Google.ProtocolBuffers.JSON.Temporal {
             nanoseconds = value
         }
         return Google.ProtocolBuffers.Duration(
-            seconds: isNegative ? -seconds : seconds,
-            nanoseconds: isNegative ? -nanoseconds : nanoseconds
+            seconds: isNegative ? 0 &- seconds : seconds,
+            nanoseconds: isNegative ? 0 &- nanoseconds : nanoseconds
         )
     }
 

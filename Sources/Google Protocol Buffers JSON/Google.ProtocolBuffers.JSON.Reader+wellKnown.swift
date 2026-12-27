@@ -57,7 +57,7 @@ extension Google.ProtocolBuffers.JSON.Reader {
     }
 
     private func nested(_ json: IETF.RFC.`8259`.Value, path: [Google.ProtocolBuffers.JSON.Error.Step], depth: UInt32) throws(Google.ProtocolBuffers.JSON.Error) -> Google.ProtocolBuffers.Message {
-        try message(json, named: Google.ProtocolBuffers.JSON.Special.valueName, path: path, depth: depth + 1)
+        try message(json, named: Google.ProtocolBuffers.JSON.Special.valueName, path: path, depth: try options.deeper(than: depth, path: path))
     }
 
     private func dynamic(
@@ -82,11 +82,11 @@ extension Google.ProtocolBuffers.JSON.Reader {
             try put(.singular(.bool(value)), 4, into: &message, path: path)
 
         case .object:
-            let held = try self.message(json, named: "google.protobuf.Struct", path: path, depth: depth + 1)
+            let held = try self.message(json, named: "google.protobuf.Struct", path: path, depth: try options.deeper(than: depth, path: path))
             try put(.singular(.message(held)), 5, into: &message, path: path)
 
         case .array:
-            let held = try self.message(json, named: "google.protobuf.ListValue", path: path, depth: depth + 1)
+            let held = try self.message(json, named: "google.protobuf.ListValue", path: path, depth: try options.deeper(than: depth, path: path))
             try put(.singular(.message(held)), 6, into: &message, path: path)
         }
     }
@@ -114,11 +114,11 @@ extension Google.ProtocolBuffers.JSON.Reader {
             if options.unknown == .refuse, let extra = object.keys.first(where: { $0 != "@type" && $0 != "value" }) {
                 throw Google.ProtocolBuffers.JSON.Error(.field(name: extra), at: path)
             }
-            try check(depth: depth + 1, path: path)
-            try read(kind, special, into: &held, path: path + [.field("value")], depth: depth + 1)
+            let deeper = try options.deeper(than: depth, path: path)
+            try read(kind, special, into: &held, path: path + [.field("value")], depth: deeper)
         } else {
-            try check(depth: depth + 1, path: path)
-            try fields(object, into: &held, ignoring: "@type", path: path, depth: depth + 1)
+            let deeper = try options.deeper(than: depth, path: path)
+            try fields(object, into: &held, ignoring: "@type", path: path, depth: deeper)
         }
         let bytes: [Byte]
         do throws(Google.ProtocolBuffers.Error) {

@@ -22,6 +22,7 @@ let package = Package(
         .trait(name: "Form", description: "Google Protocol Buffers Form: Duration and FieldMask as form values, over form"),
     ],
     dependencies: [
+        .package(url: "https://github.com/rule-codes/ascii", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/binary",
             branch: "main",
@@ -45,6 +46,7 @@ let package = Package(
         .target(
             name: "Google Protocol Buffers",
             dependencies: [
+                .product(name: "ASCII", package: "ascii"),
                 .product(name: "Binary", package: "binary"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Google", package: "google-publications"),
@@ -55,6 +57,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Product Macro", package: "product"),
                 .target(name: "Google Protocol Buffers"),
+                .product(name: "ASCII", package: "ascii"),
                 .product(name: "Calendar", package: "calendar"),
                 .product(name: "Calendar Gregorian", package: "calendar"),
                 .product(name: "Cardinal", package: "cardinal"),
@@ -79,6 +82,7 @@ let package = Package(
             name: "Google Protocol Buffers Text Format",
             dependencies: [
                 .target(name: "Google Protocol Buffers"),
+                .product(name: "ASCII", package: "ascii"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Text", package: "text"),
             ]

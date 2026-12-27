@@ -9,8 +9,12 @@ extension Google.ProtocolBuffers {
         public let enums: [String: Enum]
 
         init(trusted messages: [Message], enums: [Enum] = []) {
-            self.messages = Dictionary(uniqueKeysWithValues: messages.map { ($0.name, $0) })
-            self.enums = Dictionary(uniqueKeysWithValues: enums.map { ($0.name, $0) })
+            self.init(messages: Self.named(messages), enums: Self.named(enums))
+        }
+
+        private init(messages: [String: Message], enums: [String: Enum]) {
+            self.messages = messages
+            self.enums = enums
         }
     }
 }
@@ -29,7 +33,7 @@ extension Google.ProtocolBuffers.Schema {
         for `enum` in enums {
             try `enum`.check()
         }
-        var extended = Dictionary(uniqueKeysWithValues: messages.map { ($0.name, $0) })
+        var extended = Self.named(messages)
         for `extension` in extensions {
             guard extended[`extension`.extendee] != nil else { throw .unresolved(name: `extension`.extendee) }
             extended[`extension`.extendee]?.extensions.append(`extension`.field)
@@ -38,7 +42,7 @@ extension Google.ProtocolBuffers.Schema {
             try message.check(in: extended)
         }
         self.init(
-            trusted: extended.values.map {
+            messages: extended.mapValues {
                 Message(
                     name: $0.name,
                     fields: $0.fields,
@@ -47,7 +51,19 @@ extension Google.ProtocolBuffers.Schema {
                     reservedNames: $0.reservedNames
                 )
             },
-            enums: enums
+            enums: Self.named(enums)
         )
+    }
+
+    private static func named(_ messages: [Message]) -> [String: Message] {
+        var named: [String: Message] = [:]
+        for message in messages { named[message.name] = message }
+        return named
+    }
+
+    private static func named(_ enums: [Enum]) -> [String: Enum] {
+        var named: [String: Enum] = [:]
+        for `enum` in enums { named[`enum`.name] = `enum` }
+        return named
     }
 }

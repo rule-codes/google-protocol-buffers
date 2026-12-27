@@ -412,4 +412,186 @@ extension `Google.ProtocolBuffers.TextFormat Tests` {
         )
         #expect(try Schema(set).messages["R"]?.reservedNames == ["gone"])
     }
+
+    static func failure(_ bytes: [Byte]) -> Google.ProtocolBuffers.TextFormat.Error? {
+        #expect(throws: Google.ProtocolBuffers.TextFormat.Error.self) { try Message(text: bytes, as: "t.M", in: schema()) }
+    }
+
+    @Test
+    func `text that ends too early or lacks a mark names what it lacks`() {
+        #expect(Self.failure("child: 1") == .syntax(expected: "'{' or '<'"))
+        #expect(Self.failure("child") == .syntax(expected: "'{' or '<'"))
+        #expect(Self.failure("list: [1 2]") == .syntax(expected: "']'"))
+        #expect(Self.failure("i32:") == .syntax(expected: "a number"))
+        #expect(Self.failure("i32: .") == .syntax(expected: "a number"))
+        #expect(Self.failure("i32: .x") == .syntax(expected: "a number"))
+        #expect(Self.failure("flag:") == .syntax(expected: "a number"))
+        #expect(Self.failure("i32: 0x") == .syntax(expected: "a hexadecimal digit"))
+        #expect(Self.failure("i32: 0xg") == .syntax(expected: "a hexadecimal digit"))
+        #expect(Self.failure("d: 1e") == .syntax(expected: "a separator after the number"))
+        #expect(Self.failure("d: 1e+") == .syntax(expected: "a separator after the number"))
+        #expect(Self.failure("d: 1ex") == .syntax(expected: "a separator after the number"))
+        #expect(Self.failure("name: \"\\") == .escape)
+        #expect(Self.failure("name: 1") == .syntax(expected: "a string"))
+        #expect(Self.failure("child { 'a' }") == .syntax(expected: "an identifier"))
+        #expect(Self.failure("1.5: 2") == .syntax(expected: "a decimal field number"))
+        #expect(Self.failure("child {} 07: 2") == .syntax(expected: "a decimal field number"))
+        #expect(Self.failure("old 1") == .syntax(expected: "':'"))
+        #expect(Self.failure("old [1]") == .syntax(expected: "':'"))
+    }
+
+    @Test
+    func `a name in brackets is a type name, with its host in front for an Any`() {
+        #expect(Self.failure("[a%2]: 1") == .syntax(expected: "two hexadecimal digits after '%'"))
+        #expect(Self.failure("[a%g0/t.Some]: 1") == .syntax(expected: "two hexadecimal digits after '%'"))
+        #expect(Self.failure("[a%0g/t.Some]: 1") == .syntax(expected: "two hexadecimal digits after '%'"))
+        #expect(Self.failure("[a{]: 1") == .syntax(expected: "']'"))
+        #expect(Self.failure("[a") == .syntax(expected: "']'"))
+        #expect(Self.failure("[a.b2_c]: 1") == .field(name: "a.b2_c"))
+        #expect(Self.failure("[a..b]: 1") == .syntax(expected: "a type name in brackets"))
+        #expect(Self.failure("[a-b]: 1") == .syntax(expected: "a type name in brackets"))
+        #expect(Self.failure("[/t.Some]: 1") == .syntax(expected: "a type name in brackets"))
+    }
+
+    @Test
+    func `a map entry has a key and a value and nothing else`() throws {
+        #expect(Self.failure("map { key \"a\" }") == .syntax(expected: "':'"))
+        #expect(Self.failure("map { value 1 }") == .syntax(expected: "':'"))
+        #expect(Self.failure("map { other: 1 }") == .field(name: "other"))
+        #expect(Self.failure("map { value: 1 value: 2 }") == .duplicate(field: "value"))
+        #expect(try Self.line("tree { key: 1 value { i32: 2 } } tree { value { i32: 3 } }") == "tree { key: 0 value { i32: 3 } } tree { key: 1 value { i32: 2 } }")
+    }
+
+    @Test
+    func `an error stands at the byte that is wrong`() {
+        let bad = Self.failure([Byte](utf8: "name: \"é\n") + [Byte(bitPattern: 0xFF)])
+        #expect(bad?.reason == .utf8)
+        #expect(bad?.location.description == "2:1")
+        let nul = Self.failure([Byte](utf8: "# a\n# \u{0}"))
+        #expect(nul?.location.description == "2:3")
+        let escape = Self.failure([Byte](utf8: "name: \"ab\\q\""))
+        #expect(escape?.reason == .escape)
+        #expect(escape?.location.description == "1:10")
+    }
+
+    @Test
+    func `a whole number ends exactly at the range of its kind`() throws {
+        #expect(try Self.line("i32: 2147483647") == "i32: 2147483647")
+        #expect(try Self.line("i32: -2147483648") == "i32: -2147483648")
+        #expect(Self.failure("i32: 2147483648") == .range(field: "i32"))
+        #expect(Self.failure("i32: -2147483649") == .range(field: "i32"))
+        #expect(try Self.line("i64: 9223372036854775807") == "i64: 9223372036854775807")
+        #expect(try Self.line("i64: -9223372036854775808") == "i64: -9223372036854775808")
+        #expect(Self.failure("i64: 9223372036854775808") == .range(field: "i64"))
+        #expect(Self.failure("i64: -9223372036854775809") == .range(field: "i64"))
+        #expect(Self.failure("i64: -18446744073709551615") == .range(field: "i64"))
+        #expect(try Self.line("u32: 4294967295 u64: 18446744073709551615") == "u32: 4294967295 u64: 18446744073709551615")
+        #expect(Self.failure("u32: 4294967296") == .range(field: "u32"))
+    }
+
+    @Test
+    func `text is written with the escapes it needs`() throws {
+        var message = try Message("t.M", in: Self.schema())
+        try message.set(.bool(true), at: "flag")
+        try message.set(.string("\t\n\r\"\\\u{1}\u{7F} ~é"), at: "name")
+        try message.set(.bytes([Byte](utf8: "\t\n\r\"\\é")), at: "data")
+        #expect(
+            try message.text(layout: .line)
+                == #"flag: true name: "\t\n\r\"\\\001\177 ~é" data: "\t\n\r\"\\\303\251""#
+        )
+    }
+
+    @Test
+    func `a group is written by its type's name only where its field is named for it`() throws {
+        let schema = try Schema(messages: [
+            Schema.Message(name: "Item", fields: [Field("item", 1, .message("Item", .delimited)), Field("other", 2, .message("Item", .delimited))])
+        ])
+        let message = try Message(text: "Item { } other { item { } }", as: "Item", in: schema)
+        #expect(try message.text(layout: .line) == "Item { } other { Item { } }")
+        #expect(throws: Google.ProtocolBuffers.TextFormat.Error.self) { try Message(text: "ITEM { }", as: "Item", in: schema) }
+    }
+
+    @Test
+    func `an Any stays as it is where it cannot be expanded in full`() throws {
+        func any(_ name: String, _ hex: String) throws -> String {
+            var message = try Message("google.protobuf.Any", in: Self.schema())
+            try message.set(.string(name), at: "type_url")
+            try message.set(.bytes(Fixture.bytes(hex)), at: "value")
+            return try message.text(in: Self.schema(), layout: .line)
+        }
+        #expect(try any("a/t.Some", "0a0178") == #"[a/t.Some] { field1: "x" }"#)
+        #expect(try any("a", "") == #"type_url: "a""#)
+        #expect(try any("/t.Some", "") == #"type_url: "/t.Some""#)
+        #expect(try any("a b/t.Some", "") == #"type_url: "a b/t.Some""#)
+        #expect(try any("a/t..Some", "") == #"type_url: "a/t..Some""#)
+        #expect(try any("a/t.Absent", "") == #"type_url: "a/t.Absent""#)
+        #expect(try any("a/t.Some", "0a") == #"type_url: "a/t.Some" value: "\n""#)
+        #expect(try any("a/t.Some", "1001") == #"type_url: "a/t.Some" value: "\020\001""#)
+        #expect(try any("a/t.M", "5a029a0601") == #"type_url: "a/t.M" value: "Z\002\232\006\001""#)
+        #expect(try any("a/t.M", "62010172050a01611001") == #"[a/t.M] { list: 1 map { key: "a" value: 1 } }"#)
+        #expect(try any("a/t.M", "6a03980601") == #"type_url: "a/t.M" value: "j\003\230\006\001""#)
+        #expect(try any("a/t.M", "a2010508001201ff") == #"type_url: "a/t.M" value: "\242\001\005\010\000\022\001\377""#)
+        #expect(try any("a/t.M", "a201070800120398 0601") == #"type_url: "a/t.M" value: "\242\001\007\010\000\022\003\230\006\001""#)
+        let known = try Self.read("any { [a/t.Some] { } }")
+        guard case .singular(.message(var held)) = known["any"] else {
+            Issue.record("no any")
+            return
+        }
+        held.unknown = [.init(9, .i32(1))]
+        #expect(try held.text(in: Self.schema(), layout: .line) == #"type_url: "a/t.Some" 9: 0x00000001"#)
+    }
+
+    @Test
+    func `an expanded Any is refused where its bytes are too many or the type has no place for them`() throws {
+        let numbers = Schema.Message(name: "N", fields: [Field("d", 1, .double, .repeated(.packed))])
+        let schema = try Schema(messages: [numbers, Google.ProtocolBuffers.`Any`.type])
+        let text = "[a/N] { d: [1, 2, 3, 4, 5, 6, 7, 8] }"
+        let name = "google.protobuf.Any"
+        #expect(try Message(text: text, as: name, in: schema)["value"] != nil)
+        #expect(#expect(throws: Google.ProtocolBuffers.TextFormat.Error.self) { try Message(text: text, as: name, in: schema, limits: .init(size: 50)) }?.reason == .size(limit: 50))
+        let bare = try Schema(messages: [numbers, Schema.Message(name: name, fields: [])])
+        #expect(#expect(throws: Google.ProtocolBuffers.TextFormat.Error.self) { try Message(text: "[a/N] { }", as: name, in: bare) }?.reason == .value(field: "1"))
+    }
+
+    @Test
+    func `unknown bytes are written as fields only where they are fields within the limit`() throws {
+        var message = try Message("t.M", in: Self.schema())
+        message.unknown = [.init(50, .len([])), .init(51, .len(Fixture.bytes("0a020801")))]
+        #expect(try message.text(layout: .line) == #"50: "" 51 { 1 { 1: 1 } }"#)
+        #expect(try message.text(layout: .line, limits: .init(depth: 1)) == #"50: "" 51 { 1: "\010\001" }"#)
+        #expect(try message.text(layout: .line, limits: .init(depth: 0)) == #"50: "" 51: "\n\002\010\001""#)
+    }
+
+    @Test
+    func `the depth of text is counted from the outside in`() throws {
+        let limits = Google.ProtocolBuffers.Limits(depth: 1)
+        #expect(try Self.read("children {} child {}", limits: limits).has("children"))
+        let siblings = try Self.read("children {} children {}", limits: limits)
+        #expect(try siblings.text(limits: limits) == "children {\n}\nchildren {\n}\n")
+        #expect(throws: Google.ProtocolBuffers.Error.depth(limit: 1)) { try Self.read("child { child {} }").text(limits: limits) }
+    }
+
+    @Test
+    func `separators and spaces stand where the format has them`() throws {
+        #expect(try Self.line("map { key: \"a\", value: 1; } map { key: \"b\"; value: 2, }") == "map { key: \"a\" value: 1 } map { key: \"b\" value: 2 }")
+        #expect(try Self.line("old { x: 1; y: 2, z: 3 } i32: 1") == "i32: 1")
+        #expect(try Self.line("old: - inf old: - 1 old:\n'a' 'b' old: x i32: 1") == "i32: 1")
+        #expect(try Self.line("d: - inf") == "d: -inf")
+        #expect(try Self.line("old: 0777 i64: 0777") == "i64: 511")
+        #expect(Self.failure("i32: 1e3") == .value(field: "i32"))
+        let schema = try Schema(messages: [Schema.Message(name: "M", fields: [Field("m", 1, .bool, .map(key: .bool))])])
+        #expect(try Message(text: "m { key: true value: \n true }", as: "M", in: schema).text(layout: .line) == "m { key: true value: true }")
+    }
+
+    @Test
+    func `an error of a field stands at its name, past the space before it`() {
+        #expect(Self.failure([Byte](utf8: "i32: 1\n  absent: 2"))?.location.description == "2:3")
+        #expect(Self.failure([Byte](utf8: "i32: 1\n  i32: 2"))?.location.description == "2:3")
+    }
+
+    @Test
+    func `text as long as the limit is read`() throws {
+        #expect(try Self.read("i32: 1", limits: .init(size: 6)).has("i32"))
+        #expect(Self.failure("i32: 1", limits: .init(size: 5)) == .size(limit: 5))
+    }
 }

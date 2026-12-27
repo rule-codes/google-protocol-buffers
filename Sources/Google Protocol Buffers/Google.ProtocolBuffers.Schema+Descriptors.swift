@@ -28,8 +28,8 @@ extension Google.ProtocolBuffers.Schema {
             try descriptors.read(scope)
         }
         for (`extension`, features) in descriptors.extensions {
-            let extendee = Descriptors.path(`extension`.string(2) ?? "")
-            let field = try descriptors.field(`extension`, features, in: [], prefix: "")
+            let extendee = Descriptors.path(`extension`.text(2))
+            let field = try descriptors.field(`extension`, features, in: [], isExtension: true)
             descriptors.fields.append(Extension(of: extendee, field))
         }
         try self.init(messages: descriptors.messages, enums: descriptors.enums, extensions: descriptors.fields)

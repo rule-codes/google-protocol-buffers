@@ -46,4 +46,13 @@ extension `Google.ProtocolBuffers.Reader Tests` {
         #expect(Self.error("1209", limits) == .size(limit: 8))
         #expect(Self.error("12ffffffff0f") == .size(limit: 0x7fff_ffff))
     }
+
+    @Test
+    func `the size limit is the last size that is taken`() throws {
+        let limits = Google.ProtocolBuffers.Limits(size: 4)
+        #expect(try Google.ProtocolBuffers.Record.records(decoding: Fixture.bytes("08010801"), limits: limits).count == 2)
+        #expect(Self.error("0801080108", limits) == .size(limit: 4))
+        #expect(Self.error("1204", limits) == .truncated(offset: 1))
+        #expect(Self.error("1205", limits) == .size(limit: 4))
+    }
 }

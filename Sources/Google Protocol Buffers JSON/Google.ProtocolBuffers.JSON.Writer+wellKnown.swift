@@ -14,26 +14,19 @@ extension Google.ProtocolBuffers.JSON.Writer {
             return try any(message, path: path, depth: depth)
 
         case .timestamp:
-            guard
-                let time = Google.ProtocolBuffers.Timestamp(seconds: int64(message), nanoseconds: nanoseconds(message)),
-                let text = Google.ProtocolBuffers.JSON.Temporal.text(time)
-            else { throw Google.ProtocolBuffers.JSON.Error(.unrepresentable, at: path) }
+            guard let text = known(Google.ProtocolBuffers.Timestamp.self, message)?.jsonText else {
+                throw Google.ProtocolBuffers.JSON.Error(.unrepresentable, at: path)
+            }
             return .string(text)
 
         case .duration:
-            guard let duration = Google.ProtocolBuffers.Duration(seconds: int64(message), nanoseconds: nanoseconds(message)) else {
+            guard let text = known(Google.ProtocolBuffers.Duration.self, message)?.jsonText else {
                 throw Google.ProtocolBuffers.JSON.Error(.unrepresentable, at: path)
             }
-            return .string(Google.ProtocolBuffers.JSON.Temporal.text(duration))
+            return .string(text)
 
         case .fieldMask:
-            var paths: [String] = []
-            if case .repeated(let values) = message[1] {
-                for case .string(let path) in values {
-                    paths.append(path)
-                }
-            }
-            guard let text = Google.ProtocolBuffers.FieldMask(paths).jsonText else {
+            guard let text = known(Google.ProtocolBuffers.FieldMask.self, message)?.jsonText else {
                 throw Google.ProtocolBuffers.JSON.Error(.unrepresentable, at: path)
             }
             return .string(text)
@@ -41,9 +34,9 @@ extension Google.ProtocolBuffers.JSON.Writer {
         case .structure:
             var members: Members = []
             if case .map(let entries) = message[1] {
-                for (key, value) in entries.sorted(by: { $0.key < $1.key }) {
-                    guard case .string(let name) = key, let held = value.message else { continue }
-                    members.append((key: name, value: try self.message(held, path: path + [.key(name)], depth: depth + 1)))
+                for case (.string(let name), .message(let held)) in entries.sorted(by: { $0.key < $1.key }) {
+                    let inner = path + [.key(name)]
+                    members.append((key: name, value: try self.message(held, path: inner, depth: try options.deeper(than: depth, path: inner))))
                 }
             }
             return Self.object(members)
@@ -51,9 +44,9 @@ extension Google.ProtocolBuffers.JSON.Writer {
         case .list:
             var items: [IETF.RFC.`8259`.Value] = []
             if case .repeated(let values) = message[1] {
-                for (index, value) in values.enumerated() {
-                    guard let held = value.message else { continue }
-                    items.append(try self.message(held, path: path + [.index(index)], depth: depth + 1))
+                for case (let index, .message(let held)) in values.enumerated() {
+                    let inner = path + [.index(index)]
+                    items.append(try self.message(held, path: inner, depth: try options.deeper(than: depth, path: inner)))
                 }
             }
             return .array(IETF.RFC.`8259`.Array(items))
@@ -67,36 +60,27 @@ extension Google.ProtocolBuffers.JSON.Writer {
         }
     }
 
-    private func int64(_ message: Google.ProtocolBuffers.Message) -> Int64 {
-        guard case .singular(.int64(let value)) = message[1] else { return 0 }
-        return value
-    }
-
-    private func nanoseconds(_ message: Google.ProtocolBuffers.Message) -> Int32 {
-        guard case .singular(.int32(let value)) = message[2] else { return 0 }
-        return value
+    private func known<Value: Google.ProtocolBuffers.WellKnown>(_: Value.Type, _ message: Google.ProtocolBuffers.Message) -> Value? {
+        do throws(Google.ProtocolBuffers.Error) {
+            return try Value(message)
+        } catch {
+            return nil
+        }
     }
 
     private func dynamic(_ message: Google.ProtocolBuffers.Message, path: [Google.ProtocolBuffers.JSON.Error.Step], depth: UInt32) throws(Google.ProtocolBuffers.JSON.Error) -> IETF.RFC.`8259`.Value {
-        for number: Google.ProtocolBuffers.FieldNumber in [1, 2, 3, 4, 5, 6] where message.has(number) {
-            guard case .singular(let value) = message[number] else { break }
-            switch value {
-            case .enum: return .null
+        let numbers: [Google.ProtocolBuffers.FieldNumber] = [1, 2, 3, 4, 5, 6]
+        switch numbers.first(where: message.has).flatMap({ message[$0] }) {
+        case .singular(.enum): return .null
+        case .singular(.double(let value)) where value.isFinite: return Self.floating(value, String(value))
+        case .singular(.string(let value)): return .string(value)
+        case .singular(.bool(let value)): return .bool(value)
 
-            case .double(let value):
-                guard value.isFinite else { throw Google.ProtocolBuffers.JSON.Error(.unrepresentable, at: path) }
-                return Self.floating(value, String(value))
+        case .singular(.message(let held)):
+            return try self.message(held, path: path, depth: try options.deeper(than: depth, path: path))
 
-            case .string(let value): return .string(value)
-
-            case .bool(let value): return .bool(value)
-
-            case .message(let held): return try self.message(held, path: path, depth: depth + 1)
-
-            default: break
-            }
+        default: throw Google.ProtocolBuffers.JSON.Error(.unrepresentable, at: path)
         }
-        throw Google.ProtocolBuffers.JSON.Error(.unrepresentable, at: path)
     }
 
     private func any(_ message: Google.ProtocolBuffers.Message, path: [Google.ProtocolBuffers.JSON.Error.Step], depth: UInt32) throws(Google.ProtocolBuffers.JSON.Error) -> IETF.RFC.`8259`.Value {
@@ -115,12 +99,12 @@ extension Google.ProtocolBuffers.JSON.Writer {
         } catch {
             throw Google.ProtocolBuffers.JSON.Error(.wire(error), at: path)
         }
-        try check(depth: depth + 1, path: path)
+        let deeper = try options.deeper(than: depth, path: path)
         var result: Members = [(key: "@type", value: .string(url))]
         if let special = Google.ProtocolBuffers.JSON.Special(name) {
-            result.append((key: "value", value: try write(special, held, path: path + [.field("value")], depth: depth + 1)))
+            result.append((key: "value", value: try write(special, held, path: path + [.field("value")], depth: deeper)))
         } else {
-            result += try members(held, path: path, depth: depth + 1)
+            result += try members(held, path: path, depth: deeper)
         }
         return Self.object(result)
     }

@@ -20,12 +20,7 @@ extension Google.ProtocolBuffers.JSON.Writer {
         .object(IETF.RFC.`8259`.Object(members))
     }
 
-    func check(depth: UInt32, path: [Google.ProtocolBuffers.JSON.Error.Step]) throws(Google.ProtocolBuffers.JSON.Error) {
-        guard depth <= options.limits.depth else { throw Google.ProtocolBuffers.JSON.Error(.depth(limit: options.limits.depth), at: path) }
-    }
-
     func message(_ message: Google.ProtocolBuffers.Message, path: [Google.ProtocolBuffers.JSON.Error.Step], depth: UInt32) throws(Google.ProtocolBuffers.JSON.Error) -> IETF.RFC.`8259`.Value {
-        try check(depth: depth, path: path)
         if let special = Google.ProtocolBuffers.JSON.Special(message.type.name) {
             return try write(special, message, path: path, depth: depth)
         }
@@ -131,15 +126,16 @@ extension Google.ProtocolBuffers.JSON.Writer {
             return .string(IETF.RFC.`4648`.Base64.Bytes(bytes: value).text)
 
         case .enum(let number):
-            guard case .enum(let type) = kind else { throw Google.ProtocolBuffers.JSON.Error(.unrepresentable, at: path) }
-            if type.name == Google.ProtocolBuffers.JSON.Special.nullValue { return .null }
-            if !options.printsEnumNumbers, let named = type.values.first(where: { $0.number == number }) {
-                return .string(named.name)
+            if case .enum(let type) = kind {
+                if type.name == Google.ProtocolBuffers.JSON.Special.nullValue { return .null }
+                if !options.printsEnumNumbers, let named = type.values.first(where: { $0.number == number }) {
+                    return .string(named.name)
+                }
             }
             return .number(IETF.RFC.`8259`.Number(number))
 
         case .message(let value):
-            return try message(value, path: path, depth: depth + 1)
+            return try message(value, path: path, depth: try options.deeper(than: depth, path: path))
         }
     }
 

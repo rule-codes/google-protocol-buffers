@@ -4,9 +4,11 @@ internal import Google_Protocol_Buffers
 extension Google.ProtocolBuffers.TextFormat.Writer {
 
     mutating func expand(_ message: Google.ProtocolBuffers.Message) throws(Google.ProtocolBuffers.Error) -> Bool {
-        guard let schema, message.unknown.isEmpty, let packed = Self.packed(message), let type = packed.typeName else { return false }
+        guard let schema, message.unknown.isEmpty, message.type.name == Google.ProtocolBuffers.`Any`.type.name else { return false }
+        let packed = try Google.ProtocolBuffers.`Any`(message)
         let resource = packed.resourceName
         guard
+            let type = packed.typeName,
             resource.utf8.first != UInt8(ascii: "/"),
             resource.utf8.allSatisfy(Google.ProtocolBuffers.TextFormat.Scanner.isName),
             Google.ProtocolBuffers.TextFormat.Scanner.isTypeName(type),
@@ -14,15 +16,6 @@ extension Google.ProtocolBuffers.TextFormat.Writer {
         else { return false }
         try block("[\(resource)]") { writer throws(Google.ProtocolBuffers.Error) in try writer.write(content) }
         return true
-    }
-
-    private static func packed(_ message: Google.ProtocolBuffers.Message) -> Google.ProtocolBuffers.`Any`? {
-        guard message.type.name == Google.ProtocolBuffers.`Any`.type.name else { return nil }
-        do throws(Google.ProtocolBuffers.Error) {
-            return try Google.ProtocolBuffers.`Any`(message)
-        } catch {
-            return nil
-        }
     }
 
     private static func unpacked(

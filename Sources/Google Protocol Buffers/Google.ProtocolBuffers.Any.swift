@@ -50,7 +50,7 @@ extension Google.ProtocolBuffers.`Any`: Google.ProtocolBuffers.WellKnown {
         try message.check(Self.type)
         var value: [Byte] = []
         if case .bytes(let bytes) = message.singular(2) { value = bytes }
-        self.init(resourceName: message.string(1) ?? "", value: value)
+        self.init(resourceName: message.text(1), value: value)
     }
 
     public var message: Google.ProtocolBuffers.Message {

@@ -78,9 +78,10 @@ extension Google.ProtocolBuffers.Message {
             missing.append(field.name)
         }
         for (number, content) in contents.sorted(by: { $0.key < $1.key }) {
-            let name = type.field(number)?.name ?? ""
-            for message in content.messages {
-                missing.append(contentsOf: message.missing.lazy.map { "\(name).\($0)" })
+            if let name = type.field(number)?.name {
+                for message in content.messages {
+                    missing.append(contentsOf: message.missing.lazy.map { "\(name).\($0)" })
+                }
             }
         }
         return missing

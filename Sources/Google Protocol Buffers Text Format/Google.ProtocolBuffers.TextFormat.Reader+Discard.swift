@@ -35,7 +35,6 @@ extension Google.ProtocolBuffers.TextFormat.Reader {
     }
 
     private mutating func discardScalar() throws(Google.ProtocolBuffers.TextFormat.Error) {
-        scanner.skip()
         if scanner.isAtString {
             _ = try scanner.string()
             return

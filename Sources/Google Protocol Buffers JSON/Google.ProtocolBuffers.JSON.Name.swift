@@ -1,3 +1,4 @@
+internal import ASCII
 internal import Google_Protocol_Buffers
 
 extension Google.ProtocolBuffers.JSON {
@@ -12,9 +13,9 @@ extension Google.ProtocolBuffers.JSON.Name {
         result.reserveCapacity(name.utf8.count)
         for unit in name.utf8 {
             if unit == UInt8(ascii: "_") { return nil }
-            if UInt8(ascii: "A")...UInt8(ascii: "Z") ~= unit {
+            if ASCII.Classification.isUppercase(unit) {
                 result.append(UInt8(ascii: "_"))
-                result.append(unit + 0x20)
+                result.append(unit | 0x20)
             } else {
                 result.append(unit)
             }

@@ -26,7 +26,6 @@ extension Google.ProtocolBuffers.Message {
     public mutating func merge(_ other: Self) throws(Error) {
         guard type == other.type else { throw .type(name: other.type.name) }
         for (number, content) in other.contents {
-            guard let field = type.field(number) else { continue }
             switch (contents[number], content) {
             case (.singular(.message(var message)), .singular(.message(let next))):
                 try message.merge(next)
@@ -39,7 +38,7 @@ extension Google.ProtocolBuffers.Message {
                 contents[number] = .map(entries.merging(next) { $1 })
 
             default:
-                store(content, at: field)
+                put(content, at: number)
             }
         }
         unknown.append(contentsOf: other.unknown)

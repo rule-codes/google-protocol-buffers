@@ -61,9 +61,10 @@ extension Google.ProtocolBuffers.TextFormat.Reader {
         case .hexadecimal(let digits): magnitude = UInt64(digits, radix: 16)
         case .float: throw scanner.error(.value(field: field), at: start)
         }
-        let limit = UInt64(Integer.max) + (isNegative ? 1 : 0)
-        guard let magnitude, magnitude <= limit else { throw scanner.error(.range(field: field), at: start) }
-        return Integer(truncatingIfNeeded: isNegative ? 0 &- magnitude : magnitude)
+        guard let magnitude, let value = Integer(isNegative: isNegative, magnitude: magnitude) else {
+            throw scanner.error(.range(field: field), at: start)
+        }
+        return value
     }
 
     private mutating func real<Real: BinaryFloatingPoint & LosslessStringConvertible>(
@@ -73,23 +74,20 @@ extension Google.ProtocolBuffers.TextFormat.Reader {
         let start = scanner.offset
         let isNegative = scanner.take("-")
         scanner.skip()
-        let magnitude: Real
+        let magnitude: Real?
         if scanner.isAtIdentifier {
             switch try scanner.identifier().lowercased() {
             case "inf", "infinity": magnitude = .infinity
             case "nan": magnitude = .nan
-            default: throw scanner.error(.value(field: field), at: start)
+            default: magnitude = nil
             }
         } else {
             switch try scanner.number() {
-            case .decimal(let digits), .float(let digits):
-                guard let value = Real(digits) else { throw scanner.error(.value(field: field), at: start) }
-                magnitude = value
-
-            case .octal, .hexadecimal:
-                throw scanner.error(.value(field: field), at: start)
+            case .decimal(let digits), .float(let digits): magnitude = Real(digits)
+            case .octal, .hexadecimal: magnitude = nil
             }
         }
+        guard let magnitude else { throw scanner.error(.value(field: field), at: start) }
         return isNegative ? -magnitude : magnitude
     }
 

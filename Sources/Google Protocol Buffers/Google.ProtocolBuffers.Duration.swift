@@ -23,8 +23,9 @@ extension Google.ProtocolBuffers {
 extension Google.ProtocolBuffers.Duration {
 
     public init?(_ duration: Swift.Duration) {
-        let (seconds, attoseconds) = duration.components
-        self.init(seconds: seconds, nanoseconds: Int32(attoseconds / 1_000_000_000))
+        let (seconds, attoseconds) = duration.attoseconds.quotientAndRemainder(dividingBy: 1_000_000_000_000_000_000)
+        guard let seconds = Int64(exactly: seconds) else { return nil }
+        self.init(seconds: seconds, nanoseconds: Int32(truncatingIfNeeded: Int64(truncatingIfNeeded: attoseconds) / 1_000_000_000))
     }
 
     public var duration: Swift.Duration {
@@ -51,7 +52,7 @@ extension Google.ProtocolBuffers.Duration: Google.ProtocolBuffers.WellKnown {
 
     public init(_ message: Google.ProtocolBuffers.Message) throws(Google.ProtocolBuffers.Error) {
         try message.check(Self.type)
-        guard let value = Self(seconds: message.int64(1) ?? 0, nanoseconds: message.int32(2) ?? 0) else {
+        guard let value = Self(seconds: message.int64(1) ?? 0, nanoseconds: message.number(2)) else {
             throw .value(type: Self.type.name)
         }
         self = value

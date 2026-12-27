@@ -72,7 +72,7 @@ extension Google.ProtocolBuffers.Schema {
             Field("features", 50, .message("google.protobuf.FeatureSet")),
             Field("verification", 3, .enum(extensionRangeOptionsVerificationState), default: .enum(1)),
         ],
-        extensionRanges: [990...998, 1_000...Google.ProtocolBuffers.FieldNumber.maximum]
+        extensionRanges: [990...998, Google.ProtocolBuffers.FieldNumber.extensions]
     )
 
     static let extensionRangeOptionsDeclaration = Message(
@@ -187,7 +187,7 @@ extension Google.ProtocolBuffers.Schema {
             Field("features", 50, .message("google.protobuf.FeatureSet")),
             Field("uninterpreted_option", 999, .message("google.protobuf.UninterpretedOption"), .repeated(.expanded)),
         ],
-        extensionRanges: [990...998, 1_000...Google.ProtocolBuffers.FieldNumber.maximum],
+        extensionRanges: [990...998, Google.ProtocolBuffers.FieldNumber.extensions],
         reservedNames: ["php_generic_services"]
     )
 
@@ -202,7 +202,7 @@ extension Google.ProtocolBuffers.Schema {
             Field("features", 12, .message("google.protobuf.FeatureSet")),
             Field("uninterpreted_option", 999, .message("google.protobuf.UninterpretedOption"), .repeated(.expanded)),
         ],
-        extensionRanges: [990...998, 1_000...Google.ProtocolBuffers.FieldNumber.maximum]
+        extensionRanges: [990...998, Google.ProtocolBuffers.FieldNumber.extensions]
     )
 
     static let fieldOptions = Message(
@@ -223,7 +223,7 @@ extension Google.ProtocolBuffers.Schema {
             Field("feature_support", 22, .message("google.protobuf.FieldOptions.FeatureSupport")),
             Field("uninterpreted_option", 999, .message("google.protobuf.UninterpretedOption"), .repeated(.expanded)),
         ],
-        extensionRanges: [990...998, 1_000...Google.ProtocolBuffers.FieldNumber.maximum]
+        extensionRanges: [990...998, Google.ProtocolBuffers.FieldNumber.extensions]
     )
 
     static let fieldOptionsEditionDefault = Message(
@@ -251,7 +251,7 @@ extension Google.ProtocolBuffers.Schema {
             Field("features", 1, .message("google.protobuf.FeatureSet")),
             Field("uninterpreted_option", 999, .message("google.protobuf.UninterpretedOption"), .repeated(.expanded)),
         ],
-        extensionRanges: [990...998, 1_000...Google.ProtocolBuffers.FieldNumber.maximum]
+        extensionRanges: [990...998, Google.ProtocolBuffers.FieldNumber.extensions]
     )
 
     static let enumOptions = Message(
@@ -263,7 +263,7 @@ extension Google.ProtocolBuffers.Schema {
             Field("features", 7, .message("google.protobuf.FeatureSet")),
             Field("uninterpreted_option", 999, .message("google.protobuf.UninterpretedOption"), .repeated(.expanded)),
         ],
-        extensionRanges: [990...998, 1_000...Google.ProtocolBuffers.FieldNumber.maximum]
+        extensionRanges: [990...998, Google.ProtocolBuffers.FieldNumber.extensions]
     )
 
     static let enumValueOptions = Message(
@@ -275,7 +275,7 @@ extension Google.ProtocolBuffers.Schema {
             Field("feature_support", 4, .message("google.protobuf.FieldOptions.FeatureSupport")),
             Field("uninterpreted_option", 999, .message("google.protobuf.UninterpretedOption"), .repeated(.expanded)),
         ],
-        extensionRanges: [990...998, 1_000...Google.ProtocolBuffers.FieldNumber.maximum]
+        extensionRanges: [990...998, Google.ProtocolBuffers.FieldNumber.extensions]
     )
 
     static let serviceOptions = Message(
@@ -285,7 +285,7 @@ extension Google.ProtocolBuffers.Schema {
             Field("deprecated", 33, .bool, default: .bool(false)),
             Field("uninterpreted_option", 999, .message("google.protobuf.UninterpretedOption"), .repeated(.expanded)),
         ],
-        extensionRanges: [990...998, 1_000...Google.ProtocolBuffers.FieldNumber.maximum]
+        extensionRanges: [990...998, Google.ProtocolBuffers.FieldNumber.extensions]
     )
 
     static let methodOptions = Message(
@@ -296,7 +296,7 @@ extension Google.ProtocolBuffers.Schema {
             Field("features", 35, .message("google.protobuf.FeatureSet")),
             Field("uninterpreted_option", 999, .message("google.protobuf.UninterpretedOption"), .repeated(.expanded)),
         ],
-        extensionRanges: [990...998, 1_000...Google.ProtocolBuffers.FieldNumber.maximum]
+        extensionRanges: [990...998, Google.ProtocolBuffers.FieldNumber.extensions]
     )
 
     static let uninterpretedOption = Message(

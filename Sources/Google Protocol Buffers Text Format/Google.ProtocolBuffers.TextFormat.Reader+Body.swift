@@ -68,9 +68,7 @@ extension Google.ProtocolBuffers.TextFormat.Reader {
 
     private func group(_ name: String, in type: Google.ProtocolBuffers.Schema.Message) -> Google.ProtocolBuffers.Schema.Field? {
         type.fields.first { field in
-            guard case .message(let message, .delimited) = field.kind else { return false }
-            let short = message.split(separator: ".").last.map(String.init) ?? message
-            return short == name && short.lowercased() == field.name
+            field.kind.group == name && name.lowercased() == field.name
         }
     }
 

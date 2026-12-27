@@ -64,6 +64,11 @@ extension Google.ProtocolBuffers.Schema.Field.Kind {
         }
     }
 
+    package var group: String? {
+        guard case .message(let name, .delimited) = self else { return nil }
+        return name.split(separator: ".").suffix(1).joined()
+    }
+
     var isMapKey: Bool {
         switch self {
         case .double, .float, .bytes, .message, .enum: false
@@ -138,8 +143,8 @@ extension Google.ProtocolBuffers.Schema.Field.Kind {
         case (.bool, .varint(let varint)): return .bool(varint.bool)
         case (.bytes, .len(let bytes)): return .bytes(bytes)
 
-        case (.enum(let type), .varint(let varint)):
-            return type.holds(varint.int32) ? .enum(varint.int32) : nil
+        case (.enum(let type), .varint(let varint)) where type.holds(varint.int32):
+            return .enum(varint.int32)
 
         case (.string(let validation), .len(let bytes)):
             if let string = String(validating: bytes.lazy.map(\.bitPattern), as: UTF8.self) { return .string(string) }

@@ -53,4 +53,20 @@ extension `Google.ProtocolBuffers.Stream Tests` {
         large.append(Fixture.bytes("05"))
         #expect(throws: Google.ProtocolBuffers.Error.size(limit: 4)) { try large.next() }
     }
+
+    @Test
+    func `a length that is no varint is refused at its offset`() throws {
+        var stream = Google.ProtocolBuffers.Stream()
+        stream.append(Fixture.bytes("0101ffffffffffffffffffff01"))
+        #expect(try stream.next() == Fixture.bytes("01"))
+        #expect(throws: Google.ProtocolBuffers.Error.varint(offset: 2)) { try stream.next() }
+    }
+
+    @Test
+    func `a message as long as the limit is taken`() throws {
+        var stream = Google.ProtocolBuffers.Stream(limits: Google.ProtocolBuffers.Limits(size: 2))
+        stream.append(Fixture.bytes("02010203"))
+        #expect(try stream.next() == Fixture.bytes("0102"))
+        #expect(throws: Google.ProtocolBuffers.Error.size(limit: 2)) { try stream.next() }
+    }
 }

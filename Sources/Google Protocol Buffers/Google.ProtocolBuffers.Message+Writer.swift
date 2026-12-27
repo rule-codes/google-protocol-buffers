@@ -21,42 +21,53 @@ extension Google.ProtocolBuffers.Message {
 extension Google.ProtocolBuffers.Message {
 
     private func write(into writer: inout Google.ProtocolBuffers.Writer, depth: UInt32, limits: Google.ProtocolBuffers.Limits) throws(Google.ProtocolBuffers.Error) {
-        try limits.check(depth: depth)
         for (number, content) in contents.sorted(by: { $0.key < $1.key }) {
-            guard let field = type.field(number) else { continue }
-            switch (field.cardinality, content) {
-            case (_, .singular(let value)):
-                try Self.write(value, field.kind, at: number, into: &writer, depth: depth, limits: limits)
+            if let field = type.field(number) {
+                try Self.write(content, field, into: &writer, depth: depth, limits: limits)
+            }
+        }
+        for record in unknown {
+            writer.record(record)
+        }
+    }
 
-            case (.repeated(.packed), .repeated(let values)) where field.kind.isPackable:
+    private static func write(
+        _ content: Content,
+        _ field: Google.ProtocolBuffers.Schema.Field,
+        into writer: inout Google.ProtocolBuffers.Writer,
+        depth: UInt32,
+        limits: Google.ProtocolBuffers.Limits
+    ) throws(Google.ProtocolBuffers.Error) {
+        let number = field.number
+        switch content {
+        case .singular(let value):
+            try write(value, field.kind, at: number, into: &writer, depth: depth, limits: limits)
+
+        case .repeated(let values):
+            if field.cardinality == .repeated(.packed), field.kind.isPackable {
                 var packed = Google.ProtocolBuffers.Writer()
                 for payload in values.lazy.compactMap(field.kind.payload) {
                     packed.payload(payload)
                 }
                 writer.tag(Google.ProtocolBuffers.Tag(number, .len))
                 writer.len(packed.bytes)
-
-            case (_, .repeated(let values)):
+            } else {
                 for value in values {
-                    try Self.write(value, field.kind, at: number, into: &writer, depth: depth, limits: limits)
+                    try write(value, field.kind, at: number, into: &writer, depth: depth, limits: limits)
                 }
+            }
 
-            case (.map(let kind), .map(let entries)):
-                try limits.check(depth: depth + 1)
+        case .map(let entries):
+            if case .map(let kind) = field.cardinality {
+                let deeper = try limits.deeper(than: depth)
                 for (key, value) in entries.sorted(by: { $0.key < $1.key }) {
                     var entry = Google.ProtocolBuffers.Writer()
-                    try Self.write(key.value, kind, at: 1, into: &entry, depth: depth + 1, limits: limits)
-                    try Self.write(value, field.kind, at: 2, into: &entry, depth: depth + 1, limits: limits)
+                    try write(key.value, kind, at: 1, into: &entry, depth: deeper, limits: limits)
+                    try write(value, field.kind, at: 2, into: &entry, depth: deeper, limits: limits)
                     writer.tag(Google.ProtocolBuffers.Tag(number, .len))
                     writer.len(entry.bytes)
                 }
-
-            case (_, .map):
-                continue
             }
-        }
-        for record in unknown {
-            writer.record(record)
         }
     }
 
@@ -69,13 +80,14 @@ extension Google.ProtocolBuffers.Message {
         limits: Google.ProtocolBuffers.Limits
     ) throws(Google.ProtocolBuffers.Error) {
         if case .message(let message) = value {
+            let deeper = try limits.deeper(than: depth)
             writer.tag(Google.ProtocolBuffers.Tag(number, kind.wireType))
             if kind.wireType == .sgroup {
-                try message.write(into: &writer, depth: depth + 1, limits: limits)
+                try message.write(into: &writer, depth: deeper, limits: limits)
                 writer.tag(Google.ProtocolBuffers.Tag(number, .egroup))
             } else {
                 var nested = Google.ProtocolBuffers.Writer()
-                try message.write(into: &nested, depth: depth + 1, limits: limits)
+                try message.write(into: &nested, depth: deeper, limits: limits)
                 writer.len(nested.bytes)
             }
         } else if let payload = kind.payload(of: value) {

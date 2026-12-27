@@ -20,5 +20,10 @@
             #expect(read.text == "display_name")
             #expect(read.value == nil)
         }
+
+        @Test
+        func `a mask that camel case cannot say is not written`() {
+            #expect(throws: JSON.Error.self) { try Google.ProtocolBuffers.FieldMask.coder.serialize(Google.ProtocolBuffers.FieldMask(["fooBar"])) }
+        }
     }
 #endif

@@ -26,6 +26,16 @@ extension `Google.ProtocolBuffers.WellKnown Tests` {
     }
 
     @Test
+    func `a Swift Duration is taken up to the last nanosecond of the range and refused past it`() {
+        let end = Swift.Duration.seconds(315_576_000_000) + .nanoseconds(999_999_999)
+        #expect(Google.ProtocolBuffers.Duration(end) == Google.ProtocolBuffers.Duration(seconds: 315_576_000_000, nanoseconds: 999_999_999))
+        #expect(Google.ProtocolBuffers.Duration(.zero - end) == Google.ProtocolBuffers.Duration(seconds: -315_576_000_000, nanoseconds: -999_999_999))
+        for beyond in [end + .nanoseconds(1), .zero - end - .nanoseconds(1), .seconds(1e19), .seconds(-1e19)] {
+            #expect(Google.ProtocolBuffers.Duration(beyond) == nil)
+        }
+    }
+
+    @Test
     func `Duration and Timestamp are ordered by seconds, then by nanoseconds`() throws {
         let durations = try [(1, 0), (0, 2), (0, 1)].map { try #require(Google.ProtocolBuffers.Duration(seconds: $0.0, nanoseconds: Int32($0.1))) }
         #expect(durations.sorted() == durations.reversed())
@@ -79,5 +89,57 @@ extension `Google.ProtocolBuffers.WellKnown Tests` {
         try Self.check(Google.ProtocolBuffers.Empty(), "")
         let empty = Google.ProtocolBuffers.Empty().message
         #expect(throws: Google.ProtocolBuffers.Error.type(name: "google.protobuf.Empty")) { try Google.ProtocolBuffers.FieldMask(empty) }
+    }
+
+    @Test
+    func `a field that is absent holds its zero`() throws {
+        #expect(try Google.ProtocolBuffers.Timestamp(decoding: Fixture.bytes("0801")) == Google.ProtocolBuffers.Timestamp(seconds: 1))
+        #expect(try Google.ProtocolBuffers.Timestamp(decoding: Fixture.bytes("1001")) == Google.ProtocolBuffers.Timestamp(seconds: 0, nanoseconds: 1))
+        #expect(try Google.ProtocolBuffers.Duration(decoding: Fixture.bytes("0801")) == Google.ProtocolBuffers.Duration(seconds: 1))
+        #expect(try Google.ProtocolBuffers.Duration(decoding: Fixture.bytes("1001")) == Google.ProtocolBuffers.Duration(seconds: 0, nanoseconds: 1))
+        #expect(try Google.ProtocolBuffers.`Any`(decoding: []) == Google.ProtocolBuffers.`Any`(resourceName: "", value: []))
+        #expect(try Google.ProtocolBuffers.FieldMask(decoding: []) == Google.ProtocolBuffers.FieldMask())
+        #expect(throws: Google.ProtocolBuffers.Error.value(type: "google.protobuf.Duration")) {
+            try Google.ProtocolBuffers.Duration(decoding: Fixture.bytes("080110ffffffffffffffffff01"))
+        }
+    }
+
+    @Test
+    func `a wrapper takes a value of its own kind only`() throws {
+        let other = Google.ProtocolBuffers.Message.Value.enum(1)
+        #expect(Double(wrapped: other) == nil)
+        #expect(Float(wrapped: other) == nil)
+        #expect(Int64(wrapped: other) == nil)
+        #expect(UInt64(wrapped: other) == nil)
+        #expect(Int32(wrapped: other) == nil)
+        #expect(UInt32(wrapped: other) == nil)
+        #expect(Bool(wrapped: other) == nil)
+        #expect(String(wrapped: other) == nil)
+        #expect([Byte](wrapped: other) == nil)
+        let named = try Google.ProtocolBuffers.Schema(messages: [.init(name: "google.protobuf.BoolValue", fields: [.init("value", 1, .int32)])])
+        let message = try Google.ProtocolBuffers.Message("google.protobuf.BoolValue", in: named)
+        #expect(throws: Google.ProtocolBuffers.Error.value(type: "google.protobuf.BoolValue")) {
+            try Google.ProtocolBuffers.Wrapper<Bool>(message)
+        }
+    }
+
+    static func refused<Value: Google.ProtocolBuffers.WellKnown>(_: Value.Type, _ message: Google.ProtocolBuffers.Message) -> Bool {
+        let error = #expect(throws: Google.ProtocolBuffers.Error.self) { try Value(message) }
+        return error == .type(name: message.type.name)
+    }
+
+    @Test
+    func `a message of another type is refused`() throws {
+        let empty = Google.ProtocolBuffers.Empty().message
+        #expect(Self.refused(Google.ProtocolBuffers.`Any`.self, empty))
+        #expect(Self.refused(Google.ProtocolBuffers.Duration.self, empty))
+        #expect(Self.refused(Google.ProtocolBuffers.Timestamp.self, empty))
+        #expect(Self.refused(Google.ProtocolBuffers.FieldMask.self, empty))
+        #expect(Self.refused(Google.ProtocolBuffers.Struct.self, empty))
+        #expect(Self.refused(Google.ProtocolBuffers.ListValue.self, empty))
+        #expect(Self.refused(Google.ProtocolBuffers.Value.self, empty))
+        #expect(Self.refused(Google.ProtocolBuffers.Wrapper<Bool>.self, empty))
+        #expect(Self.refused(Google.ProtocolBuffers.Empty.self, Google.ProtocolBuffers.FieldMask().message))
+        #expect(Self.refused(Google.ProtocolBuffers.Wrapper<Int32>.self, Google.ProtocolBuffers.Wrapper(1 as Int64).message))
     }
 }

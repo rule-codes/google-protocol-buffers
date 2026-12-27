@@ -122,4 +122,178 @@ extension `Google.ProtocolBuffers.Schema Tests` {
     func `the JSON name of a declared name`(name: String, json: String) {
         #expect(Google.ProtocolBuffers.Schema.Field.jsonName(for: name) == json)
     }
+
+    static func described(_ file: String) throws -> Schema {
+        let set = try Google.ProtocolBuffers.Message(text: "file { \(file) }", as: "google.protobuf.FileDescriptorSet", in: .descriptor)
+        return try Schema(set)
+    }
+
+    static func described(field: String, beside: String = "", in file: String = "") throws -> Field? {
+        try described("\(file) message_type { name: 'M' field { name: 'a' number: 1 \(field) } \(beside) }").messages["M"]?.field("a")
+    }
+
+    static func refusal(_ file: String) -> Schema.Error? {
+        #expect(throws: Schema.Error.self) { try described(file) }
+    }
+
+    static func refusal(field: String, beside: String = "") -> Schema.Error? {
+        #expect(throws: Schema.Error.self) { try described(field: field, beside: beside) }
+    }
+
+    @Test
+    func `only a file descriptor set is read as a schema`() throws {
+        let duration = try Google.ProtocolBuffers.Message("google.protobuf.Duration", in: .wellKnown)
+        #expect(throws: Schema.Error.unresolved(name: "google.protobuf.Duration")) { try Schema(duration) }
+    }
+
+    @Test
+    func `a package stands before the names of its file, and a file without one has none`() throws {
+        let types = "message_type { name: 'M' nested_type { name: 'N' } } enum_type { name: 'E' value { name: 'A' number: 0 } }"
+        #expect(try Set(Self.described(types).messages.keys) == ["M", "M.N"])
+        #expect(try Set(Self.described("package: 'p' " + types).messages.keys) == ["p.M", "p.M.N"])
+        #expect(try Array(Self.described("package: 'p' " + types).enums.keys) == ["p.E"])
+    }
+
+    @Test
+    func `an extension range is one field number or more`() throws {
+        #expect(try Self.described("message_type { name: 'M' extension_range { start: 5 end: 6 } }").messages["M"]?.extensionRanges == [5...5])
+        for range in ["start: 5 end: 5", "start: 0 end: 5", "end: 5", "start: 5", "start: 5 end: -2147483648"] {
+            #expect(Self.refusal("message_type { name: 'M' extension_range { \(range) } }") == .number(field: "M"))
+        }
+    }
+
+    @Test
+    func `a field descriptor that names nothing real is refused`() {
+        #expect(Self.refusal("message_type { name: 'M' field { name: 'a' type: TYPE_INT32 } }") == .number(field: "a"))
+        #expect(Self.refusal(field: "type: TYPE_INT32 oneof_index: 1", beside: "oneof_decl { name: 'o' }") == .oneof(field: "a"))
+        #expect(Self.refusal(field: "type: TYPE_INT32 oneof_index: -1", beside: "oneof_decl { name: 'o' }") == .oneof(field: "a"))
+        #expect(Self.refusal(field: "type: TYPE_ENUM type_name: '.E'") == .unresolved(name: "E"))
+        #expect(Self.refusal(field: "") == .unresolved(name: "a"))
+        #expect(Self.refusal(field: "type_name: '.N'") == .unresolved(name: "N"))
+        #expect(Self.refusal("extension { name: 'x' number: 1 type: TYPE_BOOL }") == .unresolved(name: ""))
+    }
+
+    @Test
+    func `a field of a oneof is read by its index`() throws {
+        let field = try Self.described(field: "type: TYPE_INT32 oneof_index: 1", beside: "oneof_decl { name: 'o' } oneof_decl { name: 'p' }")
+        #expect(field?.oneof == "p")
+    }
+
+    @Test
+    func `a type name without a type is an enum where one has that name, else a message`() throws {
+        let values = "enum_type { name: 'E' value { name: 'A' number: 1 } }"
+        #expect(try Self.described(field: "type_name: '.E'", in: values)?.kind == .enum(.init(name: "E", type: .closed, values: [.init("A", 1)])))
+        #expect(try Self.described(field: "type_name: '.M'")?.kind == .message("M"))
+    }
+
+    @Test
+    func `packed is what the field's options say`() throws {
+        let field = "label: LABEL_REPEATED type: TYPE_INT32"
+        #expect(try Self.described(field: field, in: "syntax: 'proto3'")?.cardinality == .repeated(.packed))
+        #expect(try Self.described(field: field + " options { packed: false }", in: "syntax: 'proto3'")?.cardinality == .repeated(.expanded))
+        #expect(try Self.described(field: field + " options { packed: true }")?.cardinality == .repeated(.packed))
+    }
+
+    @Test
+    func `a map entry has a key and a value`() {
+        func map(_ fields: String) -> Schema.Error? {
+            Self.refusal(
+                field: "label: LABEL_REPEATED type: TYPE_MESSAGE type_name: '.M.E'",
+                beside: "nested_type { name: 'E' \(fields) options { map_entry: true } }"
+            )
+        }
+        #expect(map("field { name: 'value' number: 2 type: TYPE_INT32 }") == .mapKey(field: "a"))
+        #expect(map("field { name: 'key' number: 1 type: TYPE_INT32 }") == .mapValue(field: "a"))
+    }
+
+    @Test
+    func `a default is text of the field's kind`() throws {
+        #expect(try Self.described(field: "type: TYPE_STRING default_value: 'a\\\\n'")?.defaultValue == .string("a\\n"))
+        #expect(Self.refusal(field: "type: TYPE_INT32 default_value: 'x'") == .defaultValue(field: "a"))
+        #expect(Self.refusal(field: "type: TYPE_MESSAGE type_name: 'M' default_value: 'x'") == .defaultValue(field: "a"))
+        #expect(Self.refusal(field: "type: TYPE_BYTES default_value: '\\\\'") == .defaultValue(field: "a"))
+        #expect(Self.refusal(field: "type: TYPE_BYTES default_value: '\\\\q'") == .defaultValue(field: "a"))
+    }
+
+    @Test
+    func `a name is used once and an enum's values have names of their own`() {
+        let message = Schema.Message(name: "M", fields: [])
+        #expect(throws: Schema.Error.duplicate(name: "M")) { try Schema(messages: [message, message]) }
+        let same = Schema.Enum(name: "M", type: .open, values: [.init("A", 0)])
+        #expect(throws: Schema.Error.duplicate(name: "M")) { try Schema(messages: [message], enums: [same]) }
+        let twice = Schema.Enum(name: "E", type: .open, values: [.init("A", 0), .init("A", 1)])
+        #expect(throws: Schema.Error.enumValues(name: "E")) { try Schema(messages: [], enums: [twice]) }
+    }
+
+    @Test
+    func `a field stands outside the extension ranges, and an extension is unique and in no oneof`() {
+        let inside = Schema.Message(name: "M", fields: [Field("a", 10, .int32)], extensionRanges: [10...20])
+        #expect(throws: Schema.Error.number(field: "a")) { try Schema(messages: [inside]) }
+        let open = Schema.Message(name: "M", fields: [], extensionRanges: [10...20])
+        #expect(throws: Schema.Error.duplicate(name: "x")) {
+            try Schema(messages: [open], extensions: [.init(of: "M", Field("x", 10, .bool)), .init(of: "M", Field("x", 11, .bool))])
+        }
+        #expect(throws: Schema.Error.oneof(field: "x")) {
+            try Schema(messages: [open], extensions: [.init(of: "M", Field("x", 10, .bool, oneof: "o"))])
+        }
+    }
+
+    @Test
+    func `features are inherited from the file, the message, the oneof and the enum, and the closest one holds`() throws {
+        let edition = "syntax: 'editions' edition: EDITION_2023"
+        let implicit = "features { field_presence: IMPLICIT }"
+        let explicit = "features { field_presence: EXPLICIT }"
+        func field(file: String = "", message: String = "", field: String = "") throws -> Field.Cardinality? {
+            try Self.described(
+                field: "type: TYPE_INT32 options { \(field) }",
+                beside: "options { \(message) }",
+                in: "\(edition) options { \(file) }"
+            )?.cardinality
+        }
+        #expect(try field() == .singular(.explicit))
+        #expect(try field(file: implicit) == .singular(.implicit))
+        #expect(try field(message: implicit) == .singular(.implicit))
+        #expect(try field(field: implicit) == .singular(.implicit))
+        #expect(try field(file: implicit, message: explicit) == .singular(.explicit))
+        #expect(try field(message: implicit, field: explicit) == .singular(.explicit))
+        let text = try Self.described(
+            field: "type: TYPE_STRING oneof_index: 0",
+            beside: "oneof_decl { name: 'o' options { features { utf8_validation: NONE } } }",
+            in: edition
+        )
+        #expect(text?.kind == .string(.none))
+        let closed = try Self.described("\(edition) enum_type { name: 'E' value { name: 'A' number: 1 } options { features { enum_type: CLOSED } } }")
+        #expect(closed.enums["E"]?.type == .closed)
+    }
+
+    @Test
+    func `the value of a map entry keeps its own features`() throws {
+        let field = try Self.described(
+            field: "label: LABEL_REPEATED type: TYPE_MESSAGE type_name: '.M.E'",
+            beside: """
+                nested_type {
+                  name: 'E' options { map_entry: true }
+                  field { name: 'key' number: 1 type: TYPE_STRING }
+                  field { name: 'value' number: 2 type: TYPE_STRING options { features { utf8_validation: NONE } } }
+                }
+                """,
+            in: "syntax: 'editions' edition: EDITION_2023"
+        )
+        #expect(field == Field("a", 1, .string(.none), .map(key: .string)))
+    }
+
+    @Test
+    func `an extension is named by the file or the message it stands in and has no JSON name of its own`() throws {
+        let schema = try Self.described(
+            """
+            package: 'p'
+            message_type {
+              name: 'M' extension_range { start: 10 end: 21 }
+              extension { name: 'x' number: 10 type: TYPE_BOOL extendee: '.p.M' json_name: 'other' }
+            }
+            extension { name: 'y' number: 20 type: TYPE_BOOL extendee: '.p.M' }
+            """
+        )
+        #expect(schema.messages["p.M"]?.extensions == [Field("p.M.x", 10, .bool), Field("p.y", 20, .bool)])
+    }
 }

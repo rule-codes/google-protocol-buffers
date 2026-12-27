@@ -35,10 +35,6 @@ extension Google.ProtocolBuffers.JSON.Reader {
         }
     }
 
-    func check(depth: UInt32, path: [Google.ProtocolBuffers.JSON.Error.Step]) throws(Google.ProtocolBuffers.JSON.Error) {
-        guard depth <= options.limits.depth else { throw Google.ProtocolBuffers.JSON.Error(.depth(limit: options.limits.depth), at: path) }
-    }
-
     func object(_ json: IETF.RFC.`8259`.Value, path: [Google.ProtocolBuffers.JSON.Error.Step]) throws(Google.ProtocolBuffers.JSON.Error) -> IETF.RFC.`8259`.Object {
         guard case .object(let object) = json else { throw Google.ProtocolBuffers.JSON.Error(.expected(.object), at: path) }
         return object
@@ -60,7 +56,6 @@ extension Google.ProtocolBuffers.JSON.Reader {
         path: [Google.ProtocolBuffers.JSON.Error.Step],
         depth: UInt32
     ) throws(Google.ProtocolBuffers.JSON.Error) -> Google.ProtocolBuffers.Message {
-        try check(depth: depth, path: path)
         var message = try empty(name, path: path)
         guard let special = Google.ProtocolBuffers.JSON.Special(name) else {
             try fields(try object(json, path: path), into: &message, path: path, depth: depth)
@@ -149,23 +144,16 @@ extension Google.ProtocolBuffers.JSON.Reader {
         _ kind: Google.ProtocolBuffers.Schema.Field.Kind,
         path: [Google.ProtocolBuffers.JSON.Error.Step]
     ) throws(Google.ProtocolBuffers.JSON.Error) -> Google.ProtocolBuffers.Message.MapKey {
-        switch kind {
-        case .string:
-            return .string(name)
-
-        case .bool:
-            guard name == "true" || name == "false" else { throw Google.ProtocolBuffers.JSON.Error(.format, at: path) }
-            return .bool(name == "true")
-
-        default:
-            switch try scalar(.string(name), kind, path: path) {
-            case .int32(let value): return .int32(value)
-            case .int64(let value): return .int64(value)
-            case .uint32(let value): return .uint32(value)
-            case .uint64(let value): return .uint64(value)
-            default: throw Google.ProtocolBuffers.JSON.Error(.format, at: path)
+        let value: Google.ProtocolBuffers.Message.Value? =
+            switch kind {
+            case .string: .string(name)
+            case .bool: ["true": .bool(true), "false": .bool(false)][name]
+            default: try scalar(.string(name), kind, path: path)
             }
+        guard let key = value.flatMap(Google.ProtocolBuffers.Message.MapKey.init) else {
+            throw Google.ProtocolBuffers.JSON.Error(.format, at: path)
         }
+        return key
     }
 
     private func element(
@@ -177,7 +165,7 @@ extension Google.ProtocolBuffers.JSON.Reader {
         switch kind {
         case .message(let name, _):
             if json == .null, name != Google.ProtocolBuffers.JSON.Special.valueName { throw Google.ProtocolBuffers.JSON.Error(.null, at: path) }
-            return .message(try message(json, named: name, path: path, depth: depth + 1))
+            return .message(try message(json, named: name, path: path, depth: try options.deeper(than: depth, path: path)))
 
         case .enum(let type):
             return try enumeration(json, type, path: path)

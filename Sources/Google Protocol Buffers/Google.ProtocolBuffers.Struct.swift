@@ -25,8 +25,7 @@ extension Google.ProtocolBuffers.Struct: Google.ProtocolBuffers.WellKnown {
         try message.check(Self.type)
         self.init()
         guard case .map(let entries) = message.contents[1] else { return }
-        for (key, value) in entries {
-            guard case .string(let name) = key, let value = value.message else { continue }
+        for case (.string(let name), .message(let value)) in entries {
             fields[name] = try Google.ProtocolBuffers.Value(value)
         }
     }

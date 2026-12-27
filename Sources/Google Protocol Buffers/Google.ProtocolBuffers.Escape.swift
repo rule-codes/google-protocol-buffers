@@ -8,6 +8,13 @@ extension Google.ProtocolBuffers {
 
 extension Google.ProtocolBuffers.Escape {
 
+    package static func isOctal(_ byte: UInt8) -> Bool {
+        switch byte {
+        case UInt8(ascii: "0")...UInt8(ascii: "7"): true
+        default: false
+        }
+    }
+
     package static func decoded(_ rest: inout ArraySlice<UInt8>) -> [Byte]? {
         guard let letter = rest.popFirst() else { return nil }
         let unit: UInt8
@@ -23,7 +30,7 @@ extension Google.ProtocolBuffers.Escape {
 
         case UInt8(ascii: "0")...UInt8(ascii: "7"):
             var digits = [letter]
-            while digits.count < 3, let next = rest.first, UInt8(ascii: "0")...UInt8(ascii: "7") ~= next {
+            while digits.count < 3, let next = rest.first, isOctal(next) {
                 digits.append(rest.removeFirst())
             }
             guard let octet = UInt8(String(decoding: digits, as: UTF8.self), radix: 8) else { return nil }
@@ -46,7 +53,7 @@ extension Google.ProtocolBuffers.Escape {
                 let code = UInt32(String(decoding: digits, as: UTF8.self), radix: 16),
                 let scalar = Unicode.Scalar(code)
             else { return nil }
-            rest.removeFirst(count)
+            rest = rest.dropFirst(count)
             return [Byte](utf8: String(scalar))
 
         default:

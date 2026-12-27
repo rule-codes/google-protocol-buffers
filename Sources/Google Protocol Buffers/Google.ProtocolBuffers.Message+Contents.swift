@@ -13,6 +13,14 @@ extension Google.ProtocolBuffers.Message {
         return value
     }
 
+    func text(_ number: Google.ProtocolBuffers.FieldNumber) -> String {
+        string(number) ?? ""
+    }
+
+    func number(_ number: Google.ProtocolBuffers.FieldNumber) -> Int32 {
+        int32(number) ?? 0
+    }
+
     func int32(_ number: Google.ProtocolBuffers.FieldNumber) -> Int32? {
         guard case .int32(let value) = singular(number) else { return nil }
         return value
@@ -43,8 +51,7 @@ extension Google.ProtocolBuffers.Message {
     }
 
     mutating func put(_ content: Content, at number: Google.ProtocolBuffers.FieldNumber) {
-        guard let field = type.field(number) else { return }
-        store(content, at: field)
+        if let field = type.field(number) { store(content, at: field) }
     }
 
     mutating func put(_ value: Value, at number: Google.ProtocolBuffers.FieldNumber) {

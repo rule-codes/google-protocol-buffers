@@ -306,4 +306,148 @@ extension `Google.ProtocolBuffers.JSON Tests` {
         let schema = try Fixture.schema()
         #expect(try Fixture.Message(decoding: message.bytes(), as: "t.Shapes", in: schema) == message)
     }
+
+    static func refusal(_ message: Fixture.Message, _ schema: Fixture.Schema? = nil, _ options: Fixture.Options = .init()) -> Google.ProtocolBuffers.JSON.Error? {
+        #expect(throws: Google.ProtocolBuffers.JSON.Error.self) { try message.jsonBytes(in: schema ?? Fixture.schema(), options: options) }
+    }
+
+    @Test(arguments: ["1.", "1.e1", "1e", "1e+", "01", "-", "", ".5", "+1", "1x", "0x1", " 1"])
+    func `text that is no JSON number is no number`(text: String) {
+        #expect(Fixture.reason(#"{"int32":"\#(text)"}"#, "t.Scalars") == .number)
+        #expect(Fixture.reason(#"{"doubleValue":"\#(text)"}"#, "t.Scalars") == .number)
+    }
+
+    @Test
+    func `a whole number may be written with a fraction of zeros or an exponent`() throws {
+        for (text, value) in [
+            ("1.0", 1), ("1.5e1", 15), ("150e-1", 15), ("0e9999999", 0), ("-0", 0), ("0.00", 0), ("1000e-3", 1), ("-2.50E+1", -25), ("1e9", 1_000_000_000), ("0.0000000001e10", 1),
+        ] {
+            #expect(try Fixture.again(#"{"int32":"\#(text)"}"#, "t.Scalars") == #"{"int32":\#(value)}"#, "\(text)")
+        }
+        #expect(try Fixture.again(#"{"uint64":"1e19"}"#, "t.Scalars") == #"{"uint64":"10000000000000000000"}"#)
+        #expect(try Fixture.again(#"{"uint64":"0.00001e20"}"#, "t.Scalars") == #"{"uint64":"1000000000000000"}"#)
+        for text in ["1.5", "15e-2", "1e-1000000"] {
+            #expect(Fixture.reason(#"{"int32":"\#(text)"}"#, "t.Scalars") == .number, "\(text)")
+        }
+        for text in ["1e20", "1e21", "1e1000000", "1e1000001", "1e-1000001", "1e99999999999999999999", "18446744073709551616", "99999999999999999999"] {
+            #expect(Fixture.reason(#"{"uint64":"\#(text)"}"#, "t.Scalars") == .range, "\(text)")
+        }
+    }
+
+    @Test
+    func `a number too large for its kind is out of range`() throws {
+        #expect(Fixture.reason(#"{"doubleValue":"1e999"}"#, "t.Scalars") == .range)
+        #expect(Fixture.reason(#"{"floatValue":1e39}"#, "t.Scalars") == .range)
+        let infinite = IETF.RFC.`8259`.Number(unchecked: .float(.infinity), original: IETF.RFC.`8259`.Number(1).original)
+        #expect(throws: Google.ProtocolBuffers.JSON.Error(.range)) {
+            try Fixture.Message(json: .number(infinite), as: "google.protobuf.Value", in: Fixture.schema())
+        }
+    }
+
+    @Test
+    func `a map is read and written with every kind of key`() throws {
+        let kinds: [(Fixture.Field.Kind, String, String)] = [
+            (.int32, "-2147483648", "2147483648"), (.int64, "-9223372036854775808", "9223372036854775808"),
+            (.uint32, "4294967295", "4294967296"), (.uint64, "18446744073709551615", "18446744073709551616"),
+        ]
+        for (kind, key, beyond) in kinds {
+            let schema = try Fixture.Schema(messages: [.init(name: "M", fields: [.init("m", 1, .bool, .map(key: kind))])])
+            func read(_ key: String) throws -> Fixture.Message {
+                try Fixture.Message(decodingJSON: #"{"m":{"\#(key)":true}}"#.utf8.map { Byte(bitPattern: $0) }, as: "M", in: schema)
+            }
+            #expect(try String(decoding: read(key).jsonBytes(in: schema).map(\.bitPattern), as: UTF8.self) == #"{"m":{"\#(key)":true}}"#)
+            #expect(throws: Google.ProtocolBuffers.JSON.Error(.range, at: [.field("m"), .key(beyond)])) { try read(beyond) }
+        }
+    }
+
+    @Test
+    func `an enum is a name or a number`() {
+        #expect(Fixture.reason(#"{"color":true}"#) == .expected(.string))
+        #expect(Fixture.reason(#"{"colors":[null]}"#) == .null)
+        #expect(Fixture.reason(#"{"color":1.5}"#) == .number)
+    }
+
+    @Test
+    func `an Any that cannot be packed or unpacked says why`() throws {
+        #expect(Fixture.reason(#"{"payload":{"@type":"a/t.Required"}}"#) == .wire(.required(field: "id")))
+        func any(_ url: String, _ bytes: [Byte]) throws -> Fixture.Message {
+            var message = try Fixture.Message("google.protobuf.Any", in: Fixture.schema())
+            try message.set(.string(url), at: "type_url")
+            try message.set(.bytes(bytes), at: "value")
+            return message
+        }
+        #expect(try Self.refusal(any("t.Child", [])) == .init(.type(name: "t.Child")))
+        #expect(try Self.refusal(any("a/t.None", [])) == .init(.type(name: "t.None")))
+        #expect(try Self.refusal(any("", [Byte(bitPattern: 8)])) == .init(.type(name: "")))
+        #expect(try Self.refusal(any("a/t.Child", [Byte(bitPattern: 8)])) == .init(.wire(.truncated(offset: 1))))
+    }
+
+    @Test
+    func `an Any of a well-known type needs no such type in the schema`() throws {
+        let schema = try Fixture.Schema(messages: [Google.ProtocolBuffers.`Any`.type])
+        let json = #"{"@type":"a/google.protobuf.Duration","value":"1s"}"#
+        let message = try Fixture.Message(decodingJSON: json.utf8.map { Byte(bitPattern: $0) }, as: "google.protobuf.Any", in: schema)
+        #expect(try String(decoding: message.jsonBytes(in: schema).map(\.bitPattern), as: UTF8.self) == json)
+    }
+
+    @Test
+    func `a well-known message outside what its document allows is not written`() throws {
+        func message(_ name: String, _ value: Google.ProtocolBuffers.Message.Value, at number: Google.ProtocolBuffers.FieldNumber) throws -> Fixture.Message {
+            var message = try Fixture.Message("google.protobuf.\(name)", in: Fixture.schema())
+            try message.set(value, at: number)
+            return message
+        }
+        #expect(try Self.refusal(message("Timestamp", .int64(253_402_300_800), at: 1)) == .init(.unrepresentable))
+        #expect(try Self.refusal(message("Timestamp", .int32(-1), at: 2)) == .init(.unrepresentable))
+        #expect(try Self.refusal(message("Duration", .int64(315_576_000_001), at: 1)) == .init(.unrepresentable))
+        let nanoseconds = try message("Duration", .int32(-5), at: 2)
+        #expect(try Fixture.write(nanoseconds) == "\"-0.000000005s\"")
+    }
+
+    @Test
+    func `a schema whose well-known type lacks its fields gives an error`() throws {
+        for (name, json) in [("Timestamp", "\"1970-01-01T00:00:01Z\""), ("BoolValue", "true"), ("Value", "1"), ("Any", #"{"@type":"a/google.protobuf.Any","value":{}}"#)] {
+            let full = "google.protobuf.\(name)"
+            let schema = try Fixture.Schema(messages: [.init(name: full, fields: [])])
+            #expect(throws: Google.ProtocolBuffers.JSON.Error(.type(name: full))) {
+                try Fixture.Message(decodingJSON: json.utf8.map { Byte(bitPattern: $0) }, as: full, in: schema)
+            }
+        }
+        for name in ["google.protobuf.BoolValue", "google.protobuf.Value"] {
+            let schema = try Fixture.Schema(messages: [.init(name: name, fields: [])])
+            #expect(try Self.refusal(Fixture.Message(name, in: schema), schema) == .init(.unrepresentable))
+        }
+    }
+
+    @Test
+    func `required fields, depth and size are checked before anything is written`() throws {
+        #expect(try Self.refusal(Fixture.Message("t.Required", in: Fixture.schema())) == .init(.required(field: "id")))
+        let child = try Fixture.read(#"{"child":{}}"#)
+        #expect(Self.refusal(child, nil, .init(limits: .init(depth: 0))) == .init(.depth(limit: 0), at: [.field("child")]))
+        #expect(try Fixture.write(child, .init(limits: .init(depth: 1))) == #"{"child":{}}"#)
+        #expect(Self.refusal(child, nil, .init(limits: .init(size: 11))) == .init(.size(limit: 11)))
+        #expect(try Fixture.write(child, .init(limits: .init(size: 12))) == #"{"child":{}}"#)
+        #expect(try Fixture.read(#"{"child":{}}"#, "t.Shapes", .init(limits: .init(depth: 1, size: 12))) == child)
+        #expect(throws: Google.ProtocolBuffers.JSON.Error(.depth(limit: 0), at: [.field("child")])) {
+            try Fixture.read(#"{"child":{}}"#, "t.Shapes", .init(limits: .init(depth: 0)))
+        }
+    }
+
+    @Test(arguments: [
+        (#"{"object":{"a":1}}"#, 2, [Google.ProtocolBuffers.JSON.Error.Step.field("object"), .key("a")]),
+        (#"{"list":[1]}"#, 2, [.field("list"), .index(0)]),
+        (#"{"anything":{}}"#, 2, [.field("anything")]),
+        (#"{"anything":[]}"#, 2, [.field("anything")]),
+        (#"{"payload":{"@type":"a/t.Child"}}"#, 2, [.field("payload")]),
+        (#"{"payload":{"@type":"a/google.protobuf.Duration","value":"1s"}}"#, 2, [.field("payload")]),
+    ])
+    func `each level inside a well-known type counts to the depth`(json: String, depth: UInt32, path: [Google.ProtocolBuffers.JSON.Error.Step]) throws {
+        let deep = Fixture.Options(limits: .init(depth: depth))
+        let shallow = Fixture.Options(limits: .init(depth: depth - 1))
+        let refused = Google.ProtocolBuffers.JSON.Error(.depth(limit: depth - 1), at: path)
+        let message = try Fixture.read(json, "t.Shapes", deep)
+        #expect(try Fixture.write(message, deep) == json)
+        #expect(throws: refused) { try Fixture.read(json, "t.Shapes", shallow) }
+        #expect(Self.refusal(message, nil, shallow) == refused)
+    }
 }
