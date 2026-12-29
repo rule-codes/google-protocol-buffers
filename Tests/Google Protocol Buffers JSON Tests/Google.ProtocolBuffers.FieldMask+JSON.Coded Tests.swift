@@ -11,7 +11,7 @@
             let read = Coder.Text<Google.ProtocolBuffers.FieldMask>(text: "displayName,topic.labels")
             #expect(read.value?.jsonPaths == ["displayName", "topic.labels"])
             let made = try #require(Google.ProtocolBuffers.FieldMask(jsonPaths: ["displayName", "topic.labels"]))
-            #expect(Coder.Text(made).text == "displayName,topic.labels")
+            #expect(try Coder.Text(made).text == "displayName,topic.labels")
         }
 
         @Test

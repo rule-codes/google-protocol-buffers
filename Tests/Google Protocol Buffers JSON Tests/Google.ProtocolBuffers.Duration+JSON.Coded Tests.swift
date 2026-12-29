@@ -11,7 +11,7 @@
             let read = Coder.Text<Google.ProtocolBuffers.Duration>(text: text)
             #expect(read.text == text)
             let value = try #require(read.value)
-            let made = Coder.Text(value)
+            let made = try Coder.Text(value)
             #expect(Google.ProtocolBuffers.Duration(jsonText: made.text) == value)
         }
 
