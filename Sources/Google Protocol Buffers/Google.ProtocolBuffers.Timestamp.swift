@@ -2,7 +2,7 @@ public import Google
 
 extension Google.ProtocolBuffers {
 
-    public struct Timestamp: Sendable, Hashable {
+    public struct Timestamp: Hashable {
 
         public let seconds: Int64
 

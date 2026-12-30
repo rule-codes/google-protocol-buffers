@@ -2,7 +2,7 @@ public import Google
 
 extension Google.ProtocolBuffers {
 
-    public enum Value: Sendable, Hashable {
+    public enum Value: Hashable {
 
         case null
 

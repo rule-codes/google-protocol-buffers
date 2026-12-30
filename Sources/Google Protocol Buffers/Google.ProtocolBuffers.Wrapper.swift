@@ -2,7 +2,7 @@ public import Google
 
 extension Google.ProtocolBuffers {
 
-    public struct Wrapper<Wrapped: Google.ProtocolBuffers.Wrappable>: Sendable, Hashable {
+    public struct Wrapper<Wrapped: Google.ProtocolBuffers.Wrappable>: Hashable {
 
         public var value: Wrapped
 

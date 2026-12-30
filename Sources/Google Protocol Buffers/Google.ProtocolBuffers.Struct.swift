@@ -2,7 +2,7 @@ public import Google
 
 extension Google.ProtocolBuffers {
 
-    public struct Struct: Sendable, Hashable {
+    public struct Struct: Hashable {
 
         public var fields: [String: Google.ProtocolBuffers.Value]
 
