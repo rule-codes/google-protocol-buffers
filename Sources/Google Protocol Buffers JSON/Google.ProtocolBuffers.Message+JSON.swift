@@ -45,10 +45,10 @@ extension Google.ProtocolBuffers.Message {
         in schema: Google.ProtocolBuffers.Schema,
         options: Google.ProtocolBuffers.JSON.Options = Google.ProtocolBuffers.JSON.Options()
     ) throws(Google.ProtocolBuffers.JSON.Error) -> [Byte] {
-        let encoded = IETF.RFC.`8259`.Encode.encode(try json(in: schema, options: options))
+        let encoded: [Byte] = IETF.RFC.`8259`.Encode.encode(try json(in: schema, options: options))
         guard encoded.count <= options.limits.size else {
             throw Google.ProtocolBuffers.JSON.Error(.size(limit: options.limits.size))
         }
-        return encoded.map { Byte(bitPattern: $0) }
+        return encoded
     }
 }
