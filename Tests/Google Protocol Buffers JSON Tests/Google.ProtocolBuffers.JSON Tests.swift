@@ -78,10 +78,10 @@ extension `Google.ProtocolBuffers.JSON Tests` {
 
     @Test
     func `json_name is read from a descriptor`() throws {
-        let descriptor: [Byte] = [
+        let descriptor = [Byte](bitPatterns: [
             0x0a, 0x1b, 0x22, 0x19, 0x0a, 0x01, 0x4d, 0x12, 0x14, 0x0a, 0x03, 0x61, 0x5f, 0x62, 0x18, 0x01, 0x20,
             0x01, 0x28, 0x05, 0x52, 0x07, 0x72, 0x65, 0x6e, 0x61, 0x6d, 0x65, 0x64,
-        ].map { Byte(bitPattern: $0) }
+        ])
         let schema = try Fixture.Schema(decoding: descriptor)
         #expect(schema.messages["M"]?.field("a_b")?.jsonName == "renamed")
     }
@@ -353,9 +353,9 @@ extension `Google.ProtocolBuffers.JSON Tests` {
         for (kind, key, beyond) in kinds {
             let schema = try Fixture.Schema(messages: [.init(name: "M", fields: [.init("m", 1, .bool, .map(key: kind))])])
             func read(_ key: String) throws -> Fixture.Message {
-                try Fixture.Message(decodingJSON: #"{"m":{"\#(key)":true}}"#.utf8.map { Byte(bitPattern: $0) }, as: "M", in: schema)
+                try Fixture.Message(decodingJSON: [Byte](utf8: #"{"m":{"\#(key)":true}}"#), as: "M", in: schema)
             }
-            #expect(try String(decoding: read(key).jsonBytes(in: schema).map(\.bitPattern), as: UTF8.self) == #"{"m":{"\#(key)":true}}"#)
+            #expect(try String(decoding: read(key).jsonBytes(in: schema), as: UTF8.self) == #"{"m":{"\#(key)":true}}"#)
             #expect(throws: Google.ProtocolBuffers.JSON.Error(.range, at: [.field("m"), .key(beyond)])) { try read(beyond) }
         }
     }
@@ -386,8 +386,8 @@ extension `Google.ProtocolBuffers.JSON Tests` {
     func `an Any of a well-known type needs no such type in the schema`() throws {
         let schema = try Fixture.Schema(messages: [Google.ProtocolBuffers.`Any`.type])
         let json = #"{"@type":"a/google.protobuf.Duration","value":"1s"}"#
-        let message = try Fixture.Message(decodingJSON: json.utf8.map { Byte(bitPattern: $0) }, as: "google.protobuf.Any", in: schema)
-        #expect(try String(decoding: message.jsonBytes(in: schema).map(\.bitPattern), as: UTF8.self) == json)
+        let message = try Fixture.Message(decodingJSON: [Byte](utf8: json), as: "google.protobuf.Any", in: schema)
+        #expect(try String(decoding: message.jsonBytes(in: schema), as: UTF8.self) == json)
     }
 
     @Test
@@ -410,7 +410,7 @@ extension `Google.ProtocolBuffers.JSON Tests` {
             let full = "google.protobuf.\(name)"
             let schema = try Fixture.Schema(messages: [.init(name: full, fields: [])])
             #expect(throws: Google.ProtocolBuffers.JSON.Error(.type(name: full))) {
-                try Fixture.Message(decodingJSON: json.utf8.map { Byte(bitPattern: $0) }, as: full, in: schema)
+                try Fixture.Message(decodingJSON: [Byte](bitPatterns: json.utf8), as: full, in: schema)
             }
         }
         for name in ["google.protobuf.BoolValue", "google.protobuf.Value"] {

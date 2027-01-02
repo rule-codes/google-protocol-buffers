@@ -80,11 +80,11 @@ enum Fixture {
     }
 
     static func read(_ json: String, _ name: String = "t.Shapes", _ options: Options = Options()) throws -> Message {
-        try Message(decodingJSON: json.utf8.map { Byte(bitPattern: $0) }, as: name, in: schema(), options: options)
+        try Message(decodingJSON: [Byte](utf8: json), as: name, in: schema(), options: options)
     }
 
     static func write(_ message: Message, _ options: Options = Options()) throws -> String {
-        try String(decoding: message.jsonBytes(in: schema(), options: options).map(\.bitPattern), as: UTF8.self)
+        try String(decoding: message.jsonBytes(in: schema(), options: options), as: UTF8.self)
     }
 
     static func again(_ json: String, _ name: String = "t.Shapes", _ options: Options = Options()) throws -> String {

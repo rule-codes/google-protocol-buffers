@@ -96,7 +96,7 @@ extension Google.ProtocolBuffers.TextFormat.Scanner {
     }
 
     func text(from start: Int) -> String {
-        String(decoding: input.prefix(offset).dropFirst(start).lazy.map(\.bitPattern), as: UTF8.self)
+        String(decoding: input.prefix(offset).dropFirst(start), as: UTF8.self)
     }
 
     mutating func identifier() throws(Google.ProtocolBuffers.TextFormat.Error) -> String {

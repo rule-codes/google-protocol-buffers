@@ -110,8 +110,7 @@ extension `Google.ProtocolBuffers.TextFormat Tests` {
     func `strings with every escape and joined parts`() throws {
         let data = try Self.read(#"data: "\a\b\f\n\r\t\v\?\\\'\"\0\12\101\x4\x41" 'é\U0001F600\U0010FFFF'"#)
         let expected: [Byte] =
-            [7, 8, 12, 10, 13, 9, 11, 63, 92, 39, 34, 0, 10, 65, 4, 65]
-            .map { Byte(bitPattern: $0) } + [Byte](utf8: "é😀\u{10FFFF}")
+            [Byte](bitPatterns: [7, 8, 12, 10, 13, 9, 11, 63, 92, 39, 34, 0, 10, 65, 4, 65]) + [Byte](utf8: "é😀\u{10FFFF}")
         #expect(data["data"] == .singular(.bytes(expected)))
         #expect(
             try Self.read(#"data: "\1234\x213\5Hello\xFHello\x3world""#)["data"]
