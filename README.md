@@ -1,5 +1,7 @@
 # google-protocol-buffers
 
+Not affiliated with or endorsed by Google.
+
 The wire format of Protocol Buffers, messages by their schema, their text format and their JSON mapping (ProtoJSON).
 
 A bare integer in JSON is read exactly, also above 2^53, where the ProtoJSON document says a reader should round it to a double.
