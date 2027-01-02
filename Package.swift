@@ -16,6 +16,7 @@ let package = Package(
         .library(name: "Google Protocol Buffers JSON", targets: ["Google Protocol Buffers JSON"]),
         .library(name: "Google Protocol Buffers Form", targets: ["Google Protocol Buffers Form"]),
         .library(name: "Google Protocol Buffers Text Format", targets: ["Google Protocol Buffers Text Format"]),
+        .library(name: "Google Protocol Buffers Test Support", targets: ["Google Protocol Buffers Test Support"]),
     ],
     traits: [
         .trait(name: "JSON", description: "Google.ProtocolBuffers.Duration and .FieldMask as JSON strings, over json"),
@@ -87,10 +88,18 @@ let package = Package(
                 .product(name: "Text", package: "text"),
             ]
         ),
+        .target(
+            name: "Google Protocol Buffers Test Support",
+            dependencies: [
+                .target(name: "Google Protocol Buffers")
+            ],
+            path: "Tests/Support"
+        ),
         .testTarget(
             name: "Google Protocol Buffers Tests",
             dependencies: [
                 .target(name: "Google Protocol Buffers"),
+                .target(name: "Google Protocol Buffers Test Support"),
                 .target(name: "Google Protocol Buffers Text Format"),
                 .product(name: "Text", package: "text"),
             ]
